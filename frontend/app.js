@@ -32,7 +32,7 @@ import {
   getToken,
   onMessage
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-messaging.js";
-import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app-check.js";
+import { initializeAppCheck, ReCaptchaV3Provider, getToken as getAppCheckToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app-check.js";
 
 const SECTION_SUFFIX = "-section";
 
@@ -586,6 +586,15 @@ const callApiWithRetry = async (path, options = {}, attempt = 1) => {
     "Content-Type": "application/json",
     ...headers
   };
+
+  if (appCheckInstance) {
+    try {
+      const { token } = await getAppCheckToken(appCheckInstance);
+      if (token) requestHeaders["X-Firebase-AppCheck"] = token;
+    } catch (error) {
+      console.warn("No se pudo obtener token de App Check:", error);
+    }
+  }
 
   if (authRequired) {
     if (!auth?.currentUser) throw new Error("Debes iniciar sesion.");

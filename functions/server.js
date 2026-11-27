@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const apiRoutes = require('./routes/index');
 const { getEnvironmentInfo } = require('./config/firebase');
+const verifyAppCheck = require('./middleware/appCheck.middleware');
 
 const normalizeOrigin = (value) => {
   if (!value || typeof value !== 'string') return '';
@@ -61,11 +62,13 @@ const corsOptions = {
   },
   credentials: true,
   methods: ['GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'],
-  allowedHeaders: ['Authorization', 'Content-Type', 'X-Requested-With'],
+  allowedHeaders: ['Authorization', 'Content-Type', 'X-Requested-With', 'X-Firebase-AppCheck'],
   maxAge: 3600,
 };
 
 const app = express();
+// Detras del proxy de Google: req.ip es la IP real del cliente (para el limitador).
+app.set('trust proxy', true);
 
 app.use(cors(corsOptions));
 app.use(express.json());
@@ -78,7 +81,7 @@ app.use((_req, res, next) => {
   next();
 });
 
-app.use('/api/v1', apiRoutes);
+app.use('/api/v1', verifyAppCheck, apiRoutes);
 
 app.get('/', (_req, res) => {
   const envInfo = getEnvironmentInfo();

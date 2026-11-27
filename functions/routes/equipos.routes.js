@@ -10,11 +10,12 @@ const {
   respondJoinRequest,
 } = require('../controllers/equipos.controller');
 const checkAuth = require('../middleware/auth.middleware');
+const rateLimit = require('../middleware/rateLimit.middleware');
 const router = express.Router();
 
 router.get('/', checkAuth, listTeams);
 router.post('/', checkAuth, createTeam);
-router.get('/players/search', checkAuth, searchPlayers);
+router.get('/players/search', checkAuth, rateLimit({ name: 'playerSearch', max: 60, windowMs: 60 * 1000 }), searchPlayers);
 router.post('/invite', checkAuth, invitePlayer);
 router.post('/invite/respond', checkAuth, respondToInvitation);
 router.get('/invites/pending', checkAuth, getPendingInvites);

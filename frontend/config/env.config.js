@@ -52,6 +52,8 @@
       },
       adminEmails: ['mipotrerooficial+dev@gmail.com'],
       fcmVapidKey: '',
+      // Site key de reCAPTCHA v3 registrada en Firebase App Check (vacio = App Check apagado).
+      appCheckSiteKey: '',
       isProduction: false
     },
     staging: {
@@ -69,6 +71,8 @@
       },
       adminEmails: ['mipotrerooficial+staging@gmail.com'],
       fcmVapidKey: '',
+      // Site key de reCAPTCHA v3 registrada en Firebase App Check (vacio = App Check apagado).
+      appCheckSiteKey: '',
       isProduction: false
     },
     production: {
@@ -86,6 +90,8 @@
       },
       adminEmails: ['mipotrerooficial@gmail.com'],
       fcmVapidKey: 'BC9t6eKxXniMpLi75kaR_WzF5W7_-eCrxKmcQPvjNHAeK2d5ajNOTEKOce-1MVI-5a_oiNWugCzhvFdBkOZ_F_s',
+      // Site key de reCAPTCHA v3 registrada en Firebase App Check (vacio = App Check apagado).
+      appCheckSiteKey: '',
       isProduction: true
     }
   };
@@ -233,6 +239,7 @@
   global.__api_blocked = activeConfig.apiBlocked;
   global.__api_blocked_reason = activeConfig.apiBlockedReason || '';
   global.__fcm_vapid_key = activeConfig.fcmVapidKey;
+  global.__app_check_site_key = activeConfig.appCheckSiteKey || '';
   global.__admin_emails = activeConfig.adminEmails;
   global.__env_info = {
     environment: activeEnvName,
