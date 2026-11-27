@@ -5039,3 +5039,229 @@ input::placeholder, textarea::placeholder {
   background: var(--brand-green) !important;
   color: #fff !important;
 }
+
+/* ===== UX jugador rápido (nov 2026) ===== */
+
+/* Inicio sin sesión: partidos reales en lugar del eslogan genérico */
+.auth-container::before {
+  content: none !important;
+  display: none !important;
+}
+
+.public-preview {
+  padding: 2rem 1.5rem;
+  background: linear-gradient(180deg, #07150e 0%, #030a07 100%);
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.public-preview h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.public-preview-lead {
+  margin: 0 0 0.5rem;
+  color: var(--text-secondary);
+}
+
+/* Lista corta de partidos (inicio y vista pública) */
+.quick-matches {
+  margin: 0 0 1.5rem;
+}
+
+.quick-matches-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 0.6rem;
+}
+
+.quick-matches-head h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--text-primary);
+}
+
+.quick-matches-all {
+  color: var(--brand-green);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.quick-matches-list {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.quick-matches-empty {
+  margin: 0;
+  padding: 1rem;
+  border: 1px dashed var(--border-subtle);
+  border-radius: 14px;
+  color: var(--text-secondary);
+}
+
+.quick-matches-empty p {
+  margin: 0 0 0.35rem;
+}
+
+/* Es un <button>: hay que ganarle a los estilos globales de button (con !important). */
+button.quick-match {
+  display: grid !important;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 64px;
+  padding: 0.75rem 0.9rem !important;
+  border-radius: 14px !important;
+  border: 1px solid var(--border-subtle) !important;
+  background: var(--bg-surface-elevated) !important;
+  color: var(--text-primary) !important;
+  text-align: left;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+button.quick-match:hover,
+button.quick-match:focus-visible {
+  border-color: var(--brand-green) !important;
+  transform: translateY(-1px);
+}
+
+.quick-match-when {
+  padding: 0.35rem 0.55rem;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #7ce2a6;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.quick-match-when.is-today {
+  background: var(--brand-green);
+  color: var(--text-inverse);
+}
+
+.quick-match-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.quick-match-info strong {
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+
+.quick-match-info span {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.quick-match-cta {
+  color: var(--brand-green);
+  font-weight: 700;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  button.quick-match {
+    grid-template-columns: 1fr auto;
+  }
+  .quick-match-when {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+/* Filtros plegados: la lista de partidos va primero */
+.filters-toggle {
+  margin: 0.25rem 0 1rem;
+}
+
+.filters-toggle > summary {
+  cursor: pointer;
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.filters-toggle > summary::-webkit-details-marker {
+  display: none;
+}
+
+.filters-toggle > summary::before {
+  content: "⚙";
+}
+
+.filters-toggle[open] > summary {
+  color: var(--text-primary);
+  border-color: var(--brand-green);
+  margin-bottom: 0.75rem;
+}
+
+/* Partido elegido desde el inicio */
+.match-card-highlight {
+  outline: 2px solid var(--brand-green);
+  outline-offset: 3px;
+  transition: outline-color 0.4s ease;
+}
+
+.join-team-hint {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.join-team-hint a {
+  color: var(--brand-green);
+}
+
+/* Modal de teléfono: antes era texto blanco sobre fondo claro (ilegible) */
+.phone-modal-content {
+  background: var(--bg-surface-elevated) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-subtle);
+}
+
+.phone-modal-content h3 {
+  margin: 0;
+  color: var(--text-primary) !important;
+}
+
+.phone-modal-content p {
+  margin: 0;
+  color: var(--text-secondary) !important;
+}
+
+.phone-modal-content input {
+  background: #fff !important;
+  color: #111827 !important;
+}
+
+.phone-modal .phone-modal-cancel {
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  border: 1px solid var(--border-subtle) !important;
+}
+
+/* Que el encabezado fijo no tape la tarjeta al saltar a ella */
+.match-card {
+  scroll-margin-top: 80px;
+}

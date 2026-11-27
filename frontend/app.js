@@ -833,6 +833,7 @@ const toggleAppView = (isLoggedIn) => {
   toggleHidden(dom.authContainer, isLoggedIn);
   toggleHidden(dom.contentContainer, !isLoggedIn);
   dom.logoutButton?.classList.toggle("hidden", !isLoggedIn);
+  window.scrollTo({ top: 0 });
 };
 
 const updateProfileCard = (profile = {}) => {
@@ -897,9 +898,13 @@ const enforceAdminPhoneBypass = () => {
   }
 };
 
-const requireVerifiedPhone = (message = "Verifica tu telefono para continuar.") => {
+// Lo que el usuario quería hacer cuando le pedimos el teléfono: se retoma solo al verificar.
+let afterPhoneVerified = null;
+
+const requireVerifiedPhone = (message = "Verifica tu telefono para continuar.", retry = null) => {
   if (isAdminUser) return true;
   if (currentUserPhone) return true;
+  afterPhoneVerified = retry;
   showGlobalMessage(message, "info");
   openPhoneModal();
   return false;
@@ -1318,7 +1323,7 @@ const handleJoinMatch = async (matchId, teamId) => {
     showGlobalMessage("Modo administrador: no puedes unirte a partidos.", "info");
     return;
   }
-  if (!requireVerifiedPhone("Verifica tu telefono para unirte a un partido.")) return;
+  if (!requireVerifiedPhone("Verificá tu teléfono para sumar tu equipo.", () => handleJoinMatch(matchId, teamId))) return;
   const existing = await getMatchById(matchId);
   if (existing && isUserAlreadyInMatch(existing)) {
     showGlobalMessage("Ya formas parte de este partido. No puedes unirte nuevamente.", "info");
@@ -1347,7 +1352,7 @@ const handleIndividualJoinRequest = async (matchId, note) => {
     showGlobalMessage("Modo administrador: no puedes pedir lugar.", "info");
     return;
   }
-  if (!requireVerifiedPhone("Verifica tu telefono para pedir lugar.")) return;
+  if (!requireVerifiedPhone("Verificá tu teléfono para pedir lugar.", () => handleIndividualJoinRequest(matchId, note))) return;
   if (!matchId) return;
   const existing = await getMatchById(matchId);
   if (existing && isUserAlreadyInMatch(existing)) {
@@ -1410,6 +1415,89 @@ const formatMatchDateTimeDisplay = (dateTimeStr) => {
 };
 
 let cachedAvailableMatches = [];
+let currentUserPendingPhone = null;
+
+const formatPesos = (value) => `$${Number(value).toLocaleString("es-AR")}`;
+
+// Fila corta de partido: lo que un jugador mira primero (cuándo, dónde, cuánto, cuántos faltan).
+const renderQuickMatchItem = (match, { publicView = false } = {}) => {
+  const dateInfo = formatMatchDateTimeDisplay(match.dateTime);
+  const time = dateInfo.formatted.split("·")[1]?.trim() || "";
+  const when = dateInfo.isToday ? `Hoy · ${time}` : dateInfo.isTomorrow ? `Mañana · ${time}` : dateInfo.formatted;
+  const place = match.locationName || match.location?.name || "Cancha a coordinar";
+  const status = publicView ? null : buildMatchStatus(match);
+  const missing = publicView ? match.missing : status?.missing;
+  const seekingRival = publicView ? match.seekingRival : !match.teamB;
+  const price = Number(match.perPlayerCost || match.location?.price) || 0;
+  const missingLabel = seekingRival
+    ? "Busca rival y jugadores"
+    : typeof missing === "number" && missing > 0
+    ? `Faltan ${missing}`
+    : "Completo";
+  return `
+    <button type="button" class="btn-secondary quick-match" data-match-id="${escapeHtml(match.id)}">
+      <span class="quick-match-when ${dateInfo.isToday ? "is-today" : ""}">${escapeHtml(when)}</span>
+      <span class="quick-match-info">
+        <strong>${escapeHtml(match.modality || "Fútbol")} · ${escapeHtml(place)}</strong>
+        <span>${escapeHtml(missingLabel)}${price ? ` · ${formatPesos(price)} c/u` : ""}</span>
+      </span>
+      <span class="quick-match-cta">${publicView ? "Quiero jugar" : "Me sumo"}</span>
+    </button>`;
+};
+
+// Lleva al partido elegido dentro de la lista completa y lo resalta.
+const goToMatch = (matchId) => {
+  navigateTo("partidos");
+  // Esperar al hashchange (que vuelve la pagina arriba) antes de bajar hasta el partido.
+  setTimeout(() => {
+    const card = dom.availableMatches?.querySelector(`.match-card[data-match-id="${CSS.escape(matchId)}"]`);
+    if (!card) return;
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+    card.classList.add("match-card-highlight");
+    setTimeout(() => card.classList.remove("match-card-highlight"), 2400);
+  }, 80);
+};
+
+const renderQuickMatches = () => {
+  const list = byId("quick-matches-list");
+  if (!list) return;
+  const upcoming = cachedAvailableMatches.slice(0, 3);
+  if (!upcoming.length) {
+    list.innerHTML = `
+      <div class="quick-matches-empty">
+        <p>No hay partidos con lugar ahora.</p>
+        <a href="#crear" class="quick-matches-all">Armá uno vos →</a>
+      </div>`;
+    return;
+  }
+  list.innerHTML = upcoming.map((m) => renderQuickMatchItem(m)).join("");
+  list.querySelectorAll(".quick-match").forEach((btn) => {
+    btn.addEventListener("click", () => goToMatch(btn.dataset.matchId));
+  });
+};
+
+// Sin cuenta: mostrar que hay partidos de verdad antes de pedir el registro.
+const loadPublicMatches = async () => {
+  const list = byId("public-matches");
+  if (!list) return;
+  try {
+    const { matches = [] } = await callApiWithRetry("/partidos/public", { authRequired: false });
+    if (!matches.length) {
+      list.innerHTML = '<p class="quick-matches-empty">Ahora no hay partidos abiertos. Creá tu cuenta y armá el primero.</p>';
+      return;
+    }
+    list.innerHTML = matches.slice(0, 4).map((m) => renderQuickMatchItem(m, { publicView: true })).join("");
+    list.querySelectorAll(".quick-match").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        dom.registerForm?.scrollIntoView({ behavior: "smooth", block: "start" });
+        dom.registerName?.focus({ preventScroll: true });
+      });
+    });
+  } catch (error) {
+    console.warn("No se pudieron cargar los partidos publicos:", error);
+    list.innerHTML = '<p class="quick-matches-empty">Creá tu cuenta para ver los partidos con lugar.</p>';
+  }
+};
 let availableMatchesFilters = {
   fecha: "all",
   modalidad: "all",
@@ -1617,14 +1705,13 @@ const renderAvailableMatchesList = async () => {
 
     // 4. Price (strictly if present and reliable)
     let priceHtml = "";
-    const rawPrice = match.location?.price || match.price;
+    const rawPrice = match.perPlayerCost || match.location?.price || match.price;
     if (rawPrice && !Number.isNaN(Number(rawPrice)) && Number(rawPrice) > 0) {
-      const formattedNum = Number(rawPrice).toLocaleString("es-AR");
       priceHtml = `
-        <div class="match-price-badge" title="Costo estimado del turno">
-          <span class="price-icon">🏷️</span>
-          <span class="price-amount">${formattedNum}</span>
-          <span class="price-note">total cancha</span>
+        <div class="match-price-badge" title="Lo que paga cada jugador">
+          <span class="price-icon">💵</span>
+          <span class="price-amount">${formatPesos(rawPrice)}</span>
+          <span class="price-note">por jugador</span>
         </div>`;
     }
 
@@ -1667,13 +1754,12 @@ const renderAvailableMatchesList = async () => {
               </select>
               <button type="button" class="btn btn-primary btn-unirse">Sumar mi equipo</button>
             </div>
-          ` : `
-            <div class="join-notice-box">
-              <p>No tenés equipos registrados para competir.</p>
-              <a href="#equipos" data-nav="equipos" class="btn btn-secondary btn-sm">Crear o unirse a un equipo</a>
-            </div>
-          `}
+          ` : ""}
         </div>`
+      : "";
+    // Sin equipo no tiene sentido mostrar el bloque entero: una linea alcanza.
+    const teamHint = canJoinAsTeam && !hasTeams
+      ? '<p class="join-team-hint">¿Tenés equipo? <a href="#equipos">Armalo</a> y desafialos como rival.</p>'
       : "";
 
     const ageHint = typeof currentUserAge === "number" ? `Tu edad registrada: ${currentUserAge} años` : "";
@@ -1683,17 +1769,17 @@ const renderAvailableMatchesList = async () => {
         <div class="join-box-header">
           <span class="box-icon">🏃</span>
           <div>
-            <strong>Postularme como jugador libre</strong>
-            <p>Solicitá incorporarte individualmente al encuentro</p>
+            <strong>Jugar como jugador libre</strong>
+            <p>Te sumás solo, sin equipo</p>
           </div>
         </div>
         <div class="individual-join-row">
-          <input type="text" class="individual-note" maxlength="140" placeholder="Mensaje para el capitán (ej: puesto, pierna hábil)" aria-label="Mensaje para el capitán" />
-          <button type="button" class="btn btn-secondary btn-individual">Enviar postulación</button>
+          <input type="text" class="individual-note" maxlength="140" placeholder="Mensaje opcional (ej: juego de arquero)" aria-label="Mensaje para el capitán (opcional)" />
+          <button type="button" class="btn btn-primary btn-individual">Quiero jugar</button>
         </div>
         <div class="individual-join-footer">
           ${ageHint ? `<span class="user-age-hint">${ageHint}</span>` : ""}
-          <p class="pending-disclaimer">ℹ️ Tu solicitud quedará <strong>pendiente de aprobación</strong> por el capitán del partido. No estás inscripto hasta que sea confirmada.</p>
+          <p class="pending-disclaimer">El capitán confirma tu lugar y te avisamos.</p>
         </div>
       </div>`
       : (canJoinAsTeam ? "" : `
@@ -1748,8 +1834,7 @@ const renderAvailableMatchesList = async () => {
         </div>
 
         <div class="match-join-options">
-          ${teamControls}
-          ${individualControls}
+          ${hasTeams ? teamControls + individualControls : individualControls + teamHint}
         </div>
       </div>`;
   }).join("");
@@ -1821,6 +1906,7 @@ const subscribeAvailableMatches = () => {
 
       // 1. Guardar en memoria para que los filtros funcionen
       cachedAvailableMatches = matches;
+      renderQuickMatches();
 
       // 2. Actualizar badge numérico en la pestaña
       if (dom.badgeDisponiblesCount) {
@@ -3266,6 +3352,7 @@ const refreshProfile = async () => {
   try {
     const profile = await callApiWithRetry("/auth/profile");
     currentUserName = profile?.nombre || currentUserName;
+    currentUserPendingPhone = profile?.pendingPhoneNumber || null;
     const isAdmin = isAdminUser;
     currentUserPhone = isAdmin
       ? ADMIN_AUTO_PHONE
@@ -3921,6 +4008,10 @@ const showPhoneModalMessage = (text, type = "info") => {
 };
 
 const openPhoneModal = () => {
+  // Ya nos dio el teléfono al registrarse: no hacerlo escribir de nuevo.
+  if (dom.phoneModalNumber && !dom.phoneModalNumber.value && currentUserPendingPhone) {
+    dom.phoneModalNumber.value = currentUserPendingPhone.replace(/^\+549/, "");
+  }
   dom.phoneModal?.classList.remove("hidden");
   dom.phoneModalMessage?.classList.add("hidden");
 };
@@ -4016,7 +4107,10 @@ const setupPhoneVerification = () => {
   const bindOpen = (button) => button?.addEventListener("click", () => openPhoneModal());
   bindOpen(dom.phoneModalOpen);
   bindOpen(dom.phoneBlockerOpen);
-  dom.phoneModalCancel?.addEventListener("click", () => closePhoneModal());
+  dom.phoneModalCancel?.addEventListener("click", () => {
+    afterPhoneVerified = null;
+    closePhoneModal();
+  });
 
   dom.phoneModalSend?.addEventListener("click", async () => {
     if (!auth?.currentUser) {
@@ -4110,7 +4204,12 @@ const setupPhoneVerification = () => {
       loadAllData(true).catch((err) => console.error("Error al recargar datos tras verificar telefono:", err));
       showPhoneModalMessage("Telefono verificado.", "exito");
       setTimeout(() => closePhoneModal(), 800);
-      showGlobalMessage("Telefono verificado correctamente.", "exito");
+      showGlobalMessage("Teléfono verificado.", "exito");
+      if (afterPhoneVerified) {
+        const retry = afterPhoneVerified;
+        afterPhoneVerified = null;
+        setTimeout(() => retry(), 900);
+      }
     } catch (error) {
       console.error("Error al confirmar SMS:", error);
       let message = error?.message || "El codigo no es valido.";
@@ -4473,6 +4572,7 @@ const setupAuthObserver = () => {
       hasLoadedInitialData = false;
       await setAdminFromUser(null);
       toggleAppView(false);
+      loadPublicMatches();
       navigateTo("explorar-section", { skipHashUpdate: true });
       if (dom.teamsDirectory) {
         dom.teamsDirectory.innerHTML = '<p>Inicia sesion para ver los equipos.</p>';

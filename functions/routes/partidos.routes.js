@@ -1,5 +1,6 @@
 const express = require('express');
 const {
+  listPublicMatches,
   cancelMatch,
   createMatch,
   getMatches,
@@ -10,9 +11,11 @@ const {
   listPitchOptions,
 } = require('../controllers/partidos.controller');
 const checkAuth = require('../middleware/auth.middleware');
+const rateLimit = require('../middleware/rateLimit.middleware');
 const router = express.Router();
 
 router.get('/pitches', listPitchOptions);
+router.get('/public', rateLimit({ name: 'publicMatches', max: 60, windowMs: 60 * 1000 }), listPublicMatches);
 router.post('/', checkAuth, createMatch);
 router.get('/', checkAuth, getMatches);
 router.post('/join', checkAuth, joinMatch);

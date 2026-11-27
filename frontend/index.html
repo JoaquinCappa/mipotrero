@@ -84,12 +84,6 @@
               </a>
             </li>
             <li>
-              <a href="#torneo" class="nav-link">
-                <span class="material-symbols-outlined" aria-hidden="true">emoji_events</span>
-                <span class="nav-label">Torneo</span>
-              </a>
-            </li>
-            <li>
               <a href="#notificaciones" class="nav-link">
                 <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
                 <span class="nav-label">Invitaciones</span>
@@ -110,6 +104,13 @@
 
     <main>
       <div id="auth-container" class="auth-container">
+        <section class="public-preview" aria-labelledby="public-preview-title">
+          <h2 id="public-preview-title">Jugá esta semana en Mendoza</h2>
+          <p class="public-preview-lead">Partidos que buscan jugadores ahora. Creá tu cuenta y sumate en 2 minutos.</p>
+          <div id="public-matches" class="quick-matches-list" aria-live="polite">
+            <p class="quick-matches-empty">Buscando partidos...</p>
+          </div>
+        </section>
         <form id="register-form" class="auth-form">
           <h2>Registro</h2>
           <label for="reg-nombre" class="visually-hidden">Nombre de usuario</label>
@@ -156,7 +157,18 @@
               <span>Plataforma de Fútbol Amateur</span>
             </div>
             <h2 class="explorar-greeting">¡Hola, <span id="explorar-user-name">Jugador</span>!</h2>
-            <p class="explorar-lead">Encontrá tu próximo partido, organizá los encuentros de tu equipo o sumate como jugador libre en canchas de Mendoza.</p>
+            <p class="explorar-lead">¿Con ganas de jugar? Elegí un partido y sumate.</p>
+          </div>
+
+          <!-- Lo primero que busca un jugador: partidos con lugar -->
+          <div class="quick-matches" aria-labelledby="quick-matches-title">
+            <div class="quick-matches-head">
+              <h3 id="quick-matches-title">Partidos con lugar</h3>
+              <a href="#partidos" data-nav="partidos" class="quick-matches-all">Ver todos</a>
+            </div>
+            <div id="quick-matches-list" class="quick-matches-list">
+              <p class="quick-matches-empty">Buscando partidos...</p>
+            </div>
           </div>
 
           <!-- 2. Acciones principales destacadas -->
@@ -655,7 +667,9 @@
                 </a>
               </header>
 
-              <!-- Barra de filtros compacta -->
+              <!-- Barra de filtros compacta (plegada: la lista es lo importante) -->
+              <details class="filters-toggle">
+                <summary>Filtrar partidos</summary>
               <div class="matches-filter-bar" id="matches-filter-bar">
                 <div class="filter-group">
                   <label for="filter-fecha" class="filter-label">Fecha</label>
@@ -694,6 +708,7 @@
                   </button>
                 </div>
               </div>
+              </details>
 
               <!-- Lista de partidos disponibles esperada por app.js -->
               <div id="lista-partidos" class="panel-body"></div>
@@ -811,10 +826,6 @@
           </div>
         </section>
 
-        <section id="torneo-section" class="content-section hidden">
-          <h2>Página de Torneos (En Desarrollo)</h2>
-          <p>¡Pronto podrás organizar y unirte a torneos!</p>
-        </section>
         <section id="notificaciones-section" class="content-section hidden">
           <div class="notifications-pref">
             <div>
@@ -996,7 +1007,7 @@
   <div id="phone-verification-modal" class="phone-modal hidden">
     <div class="phone-modal-content">
       <h3>Verificar teléfono</h3>
-      <p>Ingresá tu número y le agregamos el prefijo automáticamente (ej: 261 507 9057).</p>
+      <p>Te mandamos un código por SMS para confirmar tu número. Así el capitán puede contactarte para el partido.</p>
       <input type="tel" id="phone-modal-number" placeholder="Ej: 261 507 9057" required>
       <button type="button" id="phone-modal-send">Enviar código</button>
       <div id="phone-modal-code-section" class="hidden">

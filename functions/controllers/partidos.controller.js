@@ -1,4 +1,4 @@
-const { db, admin } = require('../config/firebase');
+const { db, admin } = require('../config/firebase');
 const { FieldValue, Timestamp } = require('firebase-admin/firestore');
 const messaging = admin.messaging();
 const { PITCHES, getPitchById } = require('../data/pitches');
@@ -404,7 +404,7 @@ const requestIndividualJoin = async (req, res) => {
 
     return res
       .status(201)
-      .json({ mensaje: 'Solicitud enviada al capitan. Recibiras una respuesta pronto.' });
+      .json({ mensaje: '¡Listo! Le pedimos lugar al capitán. Te avisamos cuando confirme.' });
   } catch (error) {
     return sendError(
       res,
@@ -611,7 +611,44 @@ const cancelMatch = async (req, res) => {
   }
 };
 
+/**
+ * Partidos abiertos para gente sin cuenta (pantalla de inicio).
+ * Solo datos del partido: sin nombres de equipos ni de jugadores.
+ */
+const listPublicMatches = async (_req, res) => {
+  try {
+    const snapshot = await db.collection('matches').where('status', '==', 'open').limit(50).get();
+    const now = Date.now();
+    const matches = snapshot.docs
+      .map((doc) => ({ id: doc.id, ...doc.data() }))
+      .filter((m) => {
+        const time = Date.parse(m.dateTime);
+        return Number.isFinite(time) && time > now;
+      })
+      .map((m) => {
+        const capacity = getMatchCapacity(m);
+        const confirmed = getConfirmedPlayers(m);
+        return {
+          id: m.id,
+          dateTime: m.dateTime,
+          modality: m.modality,
+          locationName: m.location?.name || null,
+          perPlayerCost: Number(m.perPlayerCost) || PER_PLAYER_COST,
+          missing: capacity ? Math.max(capacity - confirmed, 0) : null,
+          seekingRival: !m.teamB,
+        };
+      })
+      .sort((a, b) => Date.parse(a.dateTime) - Date.parse(b.dateTime))
+      .slice(0, 12);
+    res.set('Cache-Control', 'public, max-age=60');
+    return res.status(200).json({ matches });
+  } catch (error) {
+    return sendError(res, error, 'No se pudieron obtener los partidos.');
+  }
+};
+
 module.exports = {
+  listPublicMatches,
   cancelMatch,
   createMatch,
   getMatches,
