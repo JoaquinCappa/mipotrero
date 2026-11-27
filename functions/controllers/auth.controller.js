@@ -171,7 +171,6 @@ const registerUser = async (req, res) => {
     }
     return res.status(500).json({
       mensaje: 'Error al registrar el usuario.',
-      error: error.message,
     });
   }
 };
@@ -194,7 +193,7 @@ const getProfile = async (req, res) => {
     return res.status(200).json(userProfile);
   } catch (error) {
     console.error('Error al obtener el perfil:', error.message);
-    return res.status(500).json({ mensaje: 'Error al obtener el perfil.', error: error.message });
+    return res.status(500).json({ mensaje: 'Error al obtener el perfil.' });
   }
 };
 
@@ -222,7 +221,7 @@ const sessionLogin = async (req, res) => {
     return res.status(200).json({ mensaje: 'Sesion creada.' });
   } catch (error) {
     console.error('Error en sessionLogin:', error.message);
-    return res.status(401).json({ mensaje: 'No se pudo crear la sesion.', error: error.message });
+    return res.status(401).json({ mensaje: 'No se pudo crear la sesion.' });
   }
 };
 
@@ -234,7 +233,7 @@ const sessionLogout = async (req, res) => {
     res.clearCookie('__session', { path: '/', sameSite: 'none', secure: true });
     return res.status(200).json({ mensaje: 'Sesion cerrada.' });
   } catch (error) {
-    return res.status(500).json({ mensaje: 'Error al cerrar sesion.', error: error.message });
+    return res.status(500).json({ mensaje: 'Error al cerrar sesion.' });
   }
 };
 
@@ -278,7 +277,7 @@ const linkPhoneNumber = async (req, res) => {
     return res.status(200).json({ mensaje: 'Telefono actualizado.' });
   } catch (error) {
     console.error('Error al vincular telefono:', error);
-    return res.status(500).json({ mensaje: 'No se pudo actualizar el telefono.', error: error.message });
+    return res.status(500).json({ mensaje: 'No se pudo actualizar el telefono.' });
   }
 };
 
@@ -313,7 +312,6 @@ const startPhoneVerification = async (req, res) => {
     console.error('Error al preparar verificacion de telefono:', error);
     return res.status(500).json({
       mensaje: 'No se pudo preparar la verificacion del telefono.',
-      error: error.message,
     });
   }
 };
@@ -342,7 +340,6 @@ const checkPhoneAvailabilityPublic = async (req, res) => {
     console.error('Error al verificar disponibilidad de telefono:', error);
     return res.status(500).json({
       mensaje: 'No se pudo validar el numero de telefono.',
-      error: error.message,
     });
   }
 };
@@ -402,7 +399,7 @@ const validateProfileFields = async (req, res) => {
       return res.status(409).json({ mensaje: error.message, campo: error.field });
     }
     console.error('Error al validar perfil:', error);
-    return res.status(500).json({ mensaje: 'No se pudo validar el perfil.', error: error.message });
+    return res.status(500).json({ mensaje: 'No se pudo validar el perfil.' });
   }
 };
 
@@ -425,7 +422,7 @@ const savePushToken = async (req, res) => {
     return res.status(200).json({ mensaje: 'Token registrado.' });
   } catch (error) {
     console.error('No se pudo guardar el token push:', error);
-    return res.status(500).json({ mensaje: 'No se pudo guardar el token.', error: error.message });
+    return res.status(500).json({ mensaje: 'No se pudo guardar el token.' });
   }
 };
 

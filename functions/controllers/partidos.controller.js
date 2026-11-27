@@ -14,7 +14,7 @@ const sendError = (res, error, fallbackMessage) => {
     return res.status(error.status).json({ mensaje: error.message });
   }
   console.error(fallbackMessage, error);
-  return res.status(500).json({ mensaje: fallbackMessage, error: error.message });
+  return res.status(500).json({ mensaje: fallbackMessage });
 };
 
 const resolveDisplayName = (userData, fallback = 'Capitan') =>
@@ -111,6 +111,19 @@ const createMatch = async (req, res) => {
       .json({ mensaje: 'teamId, dateTime y tipoFutbol son requeridos.' });
   }
 
+  if (!modalityConfig[modality]) {
+    return res.status(400).json({ mensaje: 'Modalidad invalida. Usa Futbol 5 o Futbol 7.' });
+  }
+
+  // shortcut: el front manda hora local sin zona; el servidor la lee como UTC (3 h de margen en AR).
+  const matchTime = Date.parse(dateTime);
+  if (!Number.isFinite(matchTime)) {
+    return res.status(400).json({ mensaje: 'Fecha del partido invalida.' });
+  }
+  if (matchTime < Date.now() - 3 * 60 * 60 * 1000) {
+    return res.status(400).json({ mensaje: 'La fecha del partido ya paso.' });
+  }
+
   try {
     const teamRef = db.collection('teams').doc(teamId);
     const [teamDoc, userDoc] = await Promise.all([
@@ -158,7 +171,7 @@ const createMatch = async (req, res) => {
       status: 'open',
       maxPlayers: config?.maxPlayers || null,
       confirmedPlayers: teamAPlayerCount,
-      perPlayerCost: PER_PLAYER_COST,
+      perPlayerCost: location?.price || PER_PLAYER_COST,
       individualPlayers: [],
       teamA: {
         id: teamId,
@@ -370,7 +383,7 @@ const requestIndividualJoin = async (req, res) => {
       status: 'pending',
       message: note,
       modality: matchData.modality,
-      perPlayerCost: PER_PLAYER_COST,
+      perPlayerCost: Number(matchData.perPlayerCost) || PER_PLAYER_COST,
       matchDateTime: matchData.dateTime || null,
       locationName: matchData.location?.name || null,
       teamAName: matchData.teamA?.name || null,

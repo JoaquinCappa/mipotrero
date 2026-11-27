@@ -13,7 +13,7 @@ const sendError = (res, error, fallbackMessage) => {
     return res.status(error.status).json({ mensaje: error.message });
   }
   console.error(fallbackMessage, error);
-  return res.status(500).json({ mensaje: fallbackMessage, error: error.message });
+  return res.status(500).json({ mensaje: fallbackMessage });
 };
 
 const resolveDisplayName = (userData, fallback = 'Jugador') =>
@@ -118,7 +118,7 @@ const createTeam = async (req, res) => {
       .get();
 
     if (!existingByName.empty) {
-      throw new HttpError(409, 'El nombre del equipo ya estÃƒÂ¡ en uso.');
+      throw new HttpError(409, 'El nombre del equipo ya está en uso.');
     }
 
     await db.runTransaction(async (transaction) => {
@@ -128,7 +128,7 @@ const createTeam = async (req, res) => {
       }
 
       const userData = userDoc.data();
-      const currentUserName = resolveDisplayName(userData, 'CapitÃƒÂ¡n');
+      const currentUserName = resolveDisplayName(userData, 'Capitán');
 
       transaction.set(teamRef, {
         name: teamName,
@@ -196,7 +196,7 @@ const listTeams = async (req, res) => {
     console.error('Error al listar equipos:', error);
     return res
       .status(500)
-      .json({ mensaje: 'Error al obtener los equipos.', error: error.message });
+      .json({ mensaje: 'Error al obtener los equipos.' });
   }
 };
 
@@ -204,7 +204,7 @@ const searchPlayers = async (req, res) => {
   const queryText = String(req.query?.query || '').trim();
 
   if (queryText.length < 2) {
-    return res.status(400).json({ mensaje: 'La bÃƒÂºsqueda debe tener al menos 2 caracteres.' });
+    return res.status(400).json({ mensaje: 'La búsqueda debe tener al menos 2 caracteres.' });
   }
 
   try {
@@ -285,7 +285,7 @@ const invitePlayer = async (req, res) => {
     const invitedUserData = invitedUserDoc.data();
 
     if (teamData.ownerId !== uid) {
-      throw new HttpError(403, 'Solo el dueÃƒÂ±o del equipo puede invitar.');
+      throw new HttpError(403, 'Solo el dueño del equipo puede invitar.');
     }
 
     if (Array.isArray(teamData.members) && teamData.members.includes(invitedUserId)) {
@@ -296,7 +296,7 @@ const invitePlayer = async (req, res) => {
     const inviteRef = db.collection('invitations').doc(inviteId);
     const existingInvite = await inviteRef.get();
     if (existingInvite.exists && existingInvite.data()?.status === 'pending') {
-      throw new HttpError(409, 'Ya existe una invitaciÃƒÂ³n pendiente para este jugador.');
+      throw new HttpError(409, 'Ya existe una invitación pendiente para este jugador.');
     }
 
     await inviteRef.set({
@@ -305,17 +305,17 @@ const invitePlayer = async (req, res) => {
       toUserId: invitedUserId,
       fromUserId: uid,
       invitedEmail: invitedUserData.email,
-      inviterName: resolveDisplayName(inviterData, 'CapitÃƒÂ¡n'),
+      inviterName: resolveDisplayName(inviterData, 'Capitán'),
       status: 'pending',
       type: 'team',
       createdAt: admin.firestore.FieldValue.serverTimestamp()
     });
 
     return res.status(200).json({
-      mensaje: `InvitaciÃƒÂ³n enviada a ${resolveDisplayName(invitedUserData)}.`
+      mensaje: `Invitación enviada a ${resolveDisplayName(invitedUserData)}.`
     });
   } catch (error) {
-    return sendError(res, error, 'Error al enviar la invitaciÃƒÂ³n.');
+    return sendError(res, error, 'Error al enviar la invitación.');
   }
 };
 
@@ -404,7 +404,7 @@ const requestToJoinTeam = async (req, res) => {
       .status(200)
       .json({ mensaje: 'Solicitud enviada. El capitán recibirá tu pedido.' });
   } catch (error) {
-    return sendError(res, error, 'No se pudo enviar la solicitud de uniÃƒÂ³n.');
+    return sendError(res, error, 'No se pudo enviar la solicitud de unión.');
   }
 };
 
@@ -481,7 +481,7 @@ const respondJoinRequest = async (req, res) => {
     try {
       await sendPushToUser(resolvedRequest?.userId, {
         title: `Tu solicitud a ${resolvedRequest?.teamName || 'un equipo'} fue ${action === 'accepted' ? 'aceptada' : 'rechazada'}` ,
-        body: 'IngresÃƒÂ¡ a Mi Potrero para ver el estado.',
+        body: 'Ingresá a Mi Potrero para ver el estado.',
         data: { type: 'teamJoin', teamId: resolvedRequest?.teamId || '' },
       });
     } catch (err) {
@@ -489,7 +489,7 @@ const respondJoinRequest = async (req, res) => {
     }
     return res.status(200).json({ mensaje });
   } catch (error) {
-    return sendError(res, error, 'No se pudo procesar la solicitud de uniÃƒÂ³n.');
+    return sendError(res, error, 'No se pudo procesar la solicitud de unión.');
   }
 };
 
@@ -501,7 +501,7 @@ const respondToInvitation = async (req, res) => {
   const reject = response === false || response === 'rejected' || response === 'reject';
 
   if (!inviteId || (!accept && !reject)) {
-    return res.status(400).json({ mensaje: 'inviteId y respuesta vÃƒÂ¡lida son requeridos.' });
+    return res.status(400).json({ mensaje: 'inviteId y respuesta válida son requeridos.' });
   }
 
   const inviteRef = db.collection('invitations').doc(inviteId);
@@ -511,16 +511,16 @@ const respondToInvitation = async (req, res) => {
     await db.runTransaction(async (transaction) => {
       const inviteDoc = await transaction.get(inviteRef);
       if (!inviteDoc.exists) {
-        throw new HttpError(404, 'InvitaciÃƒÂ³n no encontrada.');
+        throw new HttpError(404, 'Invitación no encontrada.');
       }
 
       const inviteData = inviteDoc.data();
       resolvedInvite = inviteData;
       if (inviteData.toUserId !== uid) {
-        throw new HttpError(403, 'No tienes permiso para responder esta invitaciÃƒÂ³n.');
+        throw new HttpError(403, 'No tienes permiso para responder esta invitación.');
       }
       if (inviteData.status !== 'pending') {
-        throw new HttpError(400, 'La invitaciÃƒÂ³n ya fue procesada.');
+        throw new HttpError(400, 'La invitación ya fue procesada.');
       }
 
       const teamRef = db.collection('teams').doc(inviteData.teamId);
@@ -557,20 +557,21 @@ const respondToInvitation = async (req, res) => {
     });
 
     const mensaje = accept
-      ? '?Invitaci?n aceptada! Ya eres miembro del equipo.'
-      : 'Invitaci?n rechazada.';
+      ? '¡Invitación aceptada! Ya eres miembro del equipo.'
+      : 'Invitación rechazada.';
     try {
-      await sendPushToUser(resolvedInvite?.toUserId, {
-        title: `Invitaci?n a ${resolvedInvite?.teamName || 'un equipo'} ${accept ? 'aceptada' : 'rechazada'}` ,
-        body: accept ? 'Ya formas parte del equipo.' : 'La invitaci?n fue rechazada.',
+      // Avisar al capitan que invito (no al jugador que acaba de responder).
+      await sendPushToUser(resolvedInvite?.fromUserId, {
+        title: `Invitación a ${resolvedInvite?.teamName || 'tu equipo'} ${accept ? 'aceptada' : 'rechazada'}`,
+        body: accept ? 'Un jugador se sumó a tu equipo.' : 'Un jugador rechazó tu invitación.',
         data: { type: 'teamInvite', teamId: resolvedInvite?.teamId || '' },
       });
     } catch (err) {
-      console.warn('No se pudo enviar push de invitaci?n:', err?.message);
+      console.warn('No se pudo enviar push de invitación:', err?.message);
     }
     return res.status(200).json({ mensaje });
   } catch (error) {
-    return sendError(res, error, 'Error al responder la invitaciÃƒÂ³n.');
+    return sendError(res, error, 'Error al responder la invitación.');
   }
 };
 
