@@ -91,7 +91,7 @@
       adminEmails: ['mipotrerooficial@gmail.com'],
       fcmVapidKey: 'BC9t6eKxXniMpLi75kaR_WzF5W7_-eCrxKmcQPvjNHAeK2d5ajNOTEKOce-1MVI-5a_oiNWugCzhvFdBkOZ_F_s',
       // Site key de reCAPTCHA v3 registrada en Firebase App Check (vacio = App Check apagado).
-      appCheckSiteKey: '',
+      appCheckSiteKey: '6LeoDRksAAAAAPqaoObuuxUzXbju4GY6Q-D7r2ja',
       isProduction: true
     }
   };
