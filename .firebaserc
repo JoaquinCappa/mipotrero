@@ -1,6 +1,7 @@
 {
   "projects": {
     "default": "mi-potrero-82",
-    "production": "mi-potrero-82"
+    "production": "mi-potrero-82",
+    "pruebas": "mi-potrero-pruebas"
   }
 }

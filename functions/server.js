@@ -22,6 +22,9 @@ const buildAllowedOrigins = () => {
     'https://mi-potrero-82.firebaseapp.com',
     'https://mipotrero.com.ar',
     'https://www.mipotrero.com.ar',
+    // Pruebas (mi-potrero-pruebas)
+    'https://mi-potrero-pruebas.web.app',
+    'https://mi-potrero-pruebas.firebaseapp.com',
     // Desarrollo Local
     'http://localhost:5000',
     'http://localhost:5173',

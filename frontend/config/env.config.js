@@ -19,6 +19,12 @@
     'www.mipotrero.com.ar'
   ]);
 
+  // Proyecto de pruebas (datos falsos, nunca usuarios reales).
+  const PRUEBAS_HOSTNAMES = new Set([
+    'mi-potrero-pruebas.web.app',
+    'mi-potrero-pruebas.firebaseapp.com'
+  ]);
+
   const LOCAL_DEV_HOSTNAMES = new Set([
     'localhost',
     '127.0.0.1'
@@ -43,6 +49,25 @@
         storageBucket: 'demo-mipotrero.appspot.com',
         messagingSenderId: '0',
         appId: '1:0:web:demo'
+      },
+      adminEmails: [],
+      fcmVapidKey: '',
+      appCheckSiteKey: '',
+      isProduction: false
+    },
+    pruebas: {
+      name: 'pruebas',
+      projectId: 'mi-potrero-pruebas',
+      // Mismo dominio: Firebase Hosting reenvia /api/** a la function.
+      apiBase: '/api/v1',
+      apiBlocked: false,
+      firebaseConfig: {
+        apiKey: 'AIzaSyByEFnwbeBm6zwe3LWrrYLF6vErjwq8mU4',
+        authDomain: 'mi-potrero-pruebas.firebaseapp.com',
+        projectId: 'mi-potrero-pruebas',
+        storageBucket: 'mi-potrero-pruebas.firebasestorage.app',
+        messagingSenderId: '142828366042',
+        appId: '1:142828366042:web:260b09fdea677639331de3'
       },
       adminEmails: [],
       fcmVapidKey: '',
@@ -136,6 +161,11 @@
     // CASO A: Dominio oficial de Producción
     if (PRODUCTION_HOSTNAMES.has(host)) {
       return 'production';
+    }
+
+    // CASO B: Proyecto de pruebas (para probar con amigos antes de publicar)
+    if (PRUEBAS_HOSTNAMES.has(host)) {
+      return 'pruebas';
     }
 
     // CASO C: Desarrollo Local (localhost / 127.0.0.1)
