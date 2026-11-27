@@ -4997,3 +4997,45 @@ input::placeholder, textarea::placeholder {
   z-index: 1500;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
 }
+
+.danger-zone {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  border-radius: 12px;
+}
+
+.danger-zone h4 {
+  margin: 0 0 0.35rem;
+  color: #f87171;
+}
+
+/* !important: los estilos globales de button tienen selectores con ids que ganan siempre. */
+.btn-danger-outline {
+  margin-top: 0.6rem;
+  background: transparent !important;
+  color: #f87171 !important;
+  border: 1px solid #f87171 !important;
+  border-radius: 10px;
+  padding: 0.55rem 1rem;
+  cursor: pointer;
+}
+
+.btn-danger-outline:hover {
+  background: rgba(239, 68, 68, 0.12) !important;
+}
+
+.btn-danger-outline:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.privacy-text a {
+  color: #7ce2a6;
+}
+
+/* La tarjeta de perfil es blanca: el boton secundario (blanco translucido) quedaba invisible. */
+#profile-extra-form button[type="submit"] {
+  background: var(--brand-green) !important;
+  color: #fff !important;
+}

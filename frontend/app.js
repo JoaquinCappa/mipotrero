@@ -825,6 +825,7 @@ const cacheDom = () => {
   dom.profilePosition = byId("profile-position");
   dom.profileDescription = byId("profile-description");
   dom.profileFeedback = byId("profile-form-feedback");
+  dom.deleteAccountButton = byId("btn-delete-account");
   dom.phoneBlocker = byId("phone-verification-blocker");
   dom.phoneBlockerOpen = byId("phone-blocker-open");
   dom.phoneModal = byId("phone-verification-modal");
@@ -2296,7 +2297,7 @@ const subscribeAdminMatches = () => {
 const subscribeInvitations = () => {
   const list = dom.invitationsList;
   const badge = dom.notificationCount;
-  if (!list || !badge || !currentUserEmail || !db) return;
+  if (!list || !badge || !currentUserId || !db) return;
   list.innerHTML = "<p>Cargando invitaciones...</p>";
   if (unsubscribeInvitations) {
     try {
@@ -2307,7 +2308,7 @@ const subscribeInvitations = () => {
   }
   const invitesQuery = query(
     collection(db, "invitations"),
-    where("invitedEmail", "==", currentUserEmail),
+    where("toUserId", "==", currentUserId),
     where("status", "==", "pending")
   );
   unsubscribeInvitations = onSnapshot(
@@ -4216,8 +4217,31 @@ const setupCreateMatchForm = () => {
   prefetchPitchOptions();
 };
 
+const deleteMyAccount = async () => {
+  if (!auth?.currentUser) return;
+  const typed = window.prompt("Esto borra tu cuenta de Mi Potrero para siempre.\nEscribí ELIMINAR para confirmar:");
+  if (typed === null) return;
+  if (typed.trim().toUpperCase() !== "ELIMINAR") {
+    showGlobalMessage("No escribiste ELIMINAR. Tu cuenta sigue activa.", "info");
+    return;
+  }
+  dom.deleteAccountButton.disabled = true;
+  try {
+    await callApiWithRetry("/auth/account", { method: "DELETE", body: { confirm: "ELIMINAR" } });
+    await signOut(auth).catch(() => {});
+    await logoutServerSession();
+    showGlobalMessage("Tu cuenta fue eliminada. ¡Gracias por jugar con Mi Potrero!", "exito");
+  } catch (error) {
+    console.error("Error al eliminar cuenta:", error);
+    showGlobalMessage(error?.data?.mensaje || "No se pudo eliminar la cuenta.", "error");
+  } finally {
+    dom.deleteAccountButton.disabled = false;
+  }
+};
+
 const setupProfileForm = () => {
   dom.profileForm?.addEventListener("submit", saveProfileExtras);
+  dom.deleteAccountButton?.addEventListener("click", deleteMyAccount);
   dom.profilePhotoInput?.addEventListener("change", handleProfilePhotoSelected);
 };
 

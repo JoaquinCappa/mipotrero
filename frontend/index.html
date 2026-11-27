@@ -122,6 +122,7 @@
           <input type="number" id="reg-edad" placeholder="Edad" min="10" max="90" inputmode="numeric" required>
           <label for="reg-password" class="visually-hidden">Contraseña</label>
           <input type="password" id="reg-password" placeholder="Contraseña (mínimo 6 caracteres)" autocomplete="new-password" minlength="6" required>
+          <p class="form-hint">Al registrarte aceptás nuestra <a href="/privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</p>
           <button type="submit">Registrarse</button>
           <p>¿Ya tienes cuenta? <a href="#" id="show-login">Inicia sesión</a></p>
         </form>
@@ -793,6 +794,11 @@
               <button type="submit" class="btn-secundario w-100">Guardar perfil</button>
               <div id="profile-form-feedback" class="mensaje hidden"></div>
             </form>
+            <div class="danger-zone">
+              <h4>Eliminar cuenta</h4>
+              <p class="form-hint">Borra tu perfil, tus invitaciones y solicitudes. Si sos capitán, el equipo pasa a otro integrante. No se puede deshacer.</p>
+              <button type="button" id="btn-delete-account" class="btn-danger btn-danger-outline">Eliminar mi cuenta</button>
+            </div>
           </div>
           <div class="profile-teams">
             <div class="profile-teams-card">
@@ -1005,7 +1011,7 @@
   <div id="privacy-banner" class="privacy-banner hidden" role="dialog" aria-live="polite">
     <div class="privacy-text">
       <h4>Privacidad y cookies</h4>
-      <p>Usamos cookies para guardar tu sesión y mejorar la experiencia. Revisá y aceptá para continuar.</p>
+      <p>Usamos cookies para guardar tu sesión y mejorar la experiencia. <a href="/privacidad.html" target="_blank" rel="noopener">Leé la política de privacidad</a>.</p>
     </div>
     <div class="privacy-actions">
       <button id="btn-accept-privacy" type="button">Aceptar</button>

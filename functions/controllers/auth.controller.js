@@ -426,6 +426,73 @@ const savePushToken = async (req, res) => {
   }
 };
 
+/**
+ * Borra la cuenta del usuario autenticado y sus datos personales.
+ * Equipos propios: si quedan otros miembros se transfieren al siguiente; si no, se borran.
+ */
+const deleteAccount = async (req, res) => {
+  const uid = req.user?.uid;
+  if (!uid) return res.status(401).json({ mensaje: 'No autorizado.' });
+  if (req.body?.confirm !== 'ELIMINAR') {
+    return res.status(400).json({ mensaje: 'Falta confirmar escribiendo ELIMINAR.' });
+  }
+
+  try {
+    const userSnap = await db.collection(COLLECTIONS.USERS).doc(uid).get();
+    const displayName = userSnap.data()?.nombre || null;
+    let keepShields = false;
+
+    const teamsSnap = await db.collection('teams').where('members', 'array-contains', uid).get();
+    for (const teamDoc of teamsSnap.docs) {
+      const team = teamDoc.data();
+      const others = (team.members || []).filter((m) => m !== uid);
+      if (team.ownerId === uid && others.length === 0) {
+        await teamDoc.ref.delete();
+        continue;
+      }
+      const update = {
+        members: admin.firestore.FieldValue.arrayRemove(uid),
+      };
+      // shortcut: memberNames guarda nombres, no uids; si dos jugadores se llaman igual se quita uno solo de la lista visible.
+      if (displayName) update.memberNames = admin.firestore.FieldValue.arrayRemove(displayName);
+      if (team.ownerId === uid) {
+        update.ownerId = others[0];
+        keepShields = true;
+      }
+      await teamDoc.ref.update(update);
+    }
+
+    const related = await Promise.all([
+      db.collection('invitations').where('toUserId', '==', uid).get(),
+      db.collection('invitations').where('fromUserId', '==', uid).get(),
+      db.collection('teamJoinRequests').where('userId', '==', uid).get(),
+      db.collection('individualRequests').where('requesterId', '==', uid).get(),
+    ]);
+    const refs = related.flatMap((snap) => snap.docs.map((d) => d.ref));
+    refs.push(db.collection(COLLECTIONS.USERS).doc(uid), db.collection(COLLECTIONS.USUARIOS).doc(uid));
+    for (let i = 0; i < refs.length; i += 400) {
+      const batch = db.batch();
+      refs.slice(i, i + 400).forEach((ref) => batch.delete(ref));
+      await batch.commit();
+    }
+
+    try {
+      const bucket = admin.storage().bucket();
+      await bucket.deleteFiles({ prefix: `users/${uid}/` });
+      // Los escudos se guardan por usuario: solo se borran si no quedo un equipo transferido que los use.
+      if (!keepShields) await bucket.deleteFiles({ prefix: `teams/${uid}/` });
+    } catch (storageError) {
+      console.error('No se pudieron borrar archivos de Storage del usuario', uid, storageError.message);
+    }
+
+    await auth.deleteUser(uid);
+    return res.status(200).json({ mensaje: 'Tu cuenta fue eliminada.' });
+  } catch (error) {
+    console.error('Error al eliminar cuenta:', error);
+    return res.status(500).json({ mensaje: 'No se pudo eliminar la cuenta. Intenta de nuevo.' });
+  }
+};
+
 module.exports = {
   registerUser,
   getProfile,
@@ -436,4 +503,5 @@ module.exports = {
   checkPhoneAvailabilityPublic,
   startPhoneVerification,
   savePushToken,
+  deleteAccount,
 };

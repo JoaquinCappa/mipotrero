@@ -304,7 +304,8 @@ const invitePlayer = async (req, res) => {
       teamName: teamData.name,
       toUserId: invitedUserId,
       fromUserId: uid,
-      invitedEmail: invitedUserData.email,
+      // Solo si el capitan ya lo escribio: no revelar el email de quien eligio por nombre.
+      invitedEmail: playerEmail || null,
       inviterName: resolveDisplayName(inviterData, 'Capitán'),
       status: 'pending',
       type: 'team',
