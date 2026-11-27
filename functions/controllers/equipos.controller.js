@@ -222,8 +222,8 @@ const searchPlayers = async (req, res) => {
         const data = doc.data();
         return {
           uid: doc.id,
-          nombre: resolveDisplayName(data, 'Usuario'),
-          email: data.email,
+          // Sin email: no exponer datos personales en la busqueda.
+          nombre: data?.nombre || data?.displayName || 'Usuario',
         };
       });
 

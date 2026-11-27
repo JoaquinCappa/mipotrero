@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const apiRoutes = require('./routes/index');
+const { getEnvironmentInfo } = require('./config/firebase');
 
 const normalizeOrigin = (value) => {
   if (!value || typeof value !== 'string') return '';
@@ -15,12 +16,22 @@ const buildAllowedOrigins = () => {
     '';
 
   const defaults = [
+    // Producción
     'https://mi-potrero-82.web.app',
     'https://mi-potrero-82.firebaseapp.com',
-    'http://localhost:5000',
-    'http://localhost:5173',
     'https://mipotrero.com.ar',
     'https://www.mipotrero.com.ar',
+    // Staging
+    'https://mi-potrero-partidos.web.app',
+    'https://mi-potrero-partidos.firebaseapp.com',
+    'https://mi-potrero-staging.web.app',
+    'https://mi-potrero-staging.firebaseapp.com',
+    'https://staging.mipotrero.com.ar',
+    // Desarrollo Local
+    'http://localhost:5000',
+    'http://localhost:5173',
+    'http://127.0.0.1:5000',
+    'http://127.0.0.1:5173',
   ];
 
   const entries = fromEnv
@@ -59,10 +70,23 @@ const app = express();
 app.use(cors(corsOptions));
 app.use(express.json());
 
+// Middleware informativo de entorno
+app.use((_req, res, next) => {
+  const envInfo = getEnvironmentInfo();
+  res.setHeader('X-Environment', envInfo.env);
+  res.setHeader('X-Firebase-Project', envInfo.projectId);
+  next();
+});
+
 app.use('/api/v1', apiRoutes);
 
 app.get('/', (_req, res) => {
-  res.status(200).send('Bienvenido a la API de Mi Potrero (v1)');
+  const envInfo = getEnvironmentInfo();
+  res.status(200).json({
+    message: 'Bienvenido a la API de Mi Potrero (v1)',
+    environment: envInfo.env,
+    project: envInfo.projectId
+  });
 });
 
 module.exports = app;

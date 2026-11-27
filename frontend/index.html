@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -15,33 +15,21 @@
   <link rel="stylesheet" href="./style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Nunito:ital,wght@0,200..1000;1,200..1000&family=Open+Sans:ital,wght@0,300..800;1,300..800&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Protest+Strike&display=swap" rel="stylesheet">
-  <script>
-    // Configuración de Firebase inyectada en el cliente (no visible)
-    window.__firebase_config = JSON.stringify({
-      apiKey: "AIzaSyBL5df93NYGv5kYoXREGimdY9HSvF5v-To",
-      authDomain: "mi-potrero-82.firebaseapp.com",
-      projectId: "mi-potrero-82",
-      storageBucket: "mi-potrero-82.firebasestorage.app",
-      messagingSenderId: "1076957719235",
-      appId: "1:1076957719235:web:8280c3d168a09948089076"
-    });
-    window.__app_id = 'mi-potrero-82';
-    window.__api_base = 'https://api-3cjz3n6ona-uc.a.run.app/api/v1';
-    window.__fcm_vapid_key = "BC9t6eKxXniMpLi75kaR_WzF5W7_-eCrxKmcQPvjNHAeK2d5ajNOTEKOce-1MVI-5a_oiNWugCzhvFdBkOZ_F_s";
-    window.__admin_emails = ["mipotrerooficial@gmail.com"];
-
-    // Si registras un dominio personalizado para las callable functions, asigna window.__functions_domain con esa URL base
-    // Opcional: habilita App Check con reCAPTCHA v3 si tienes tu site key
-    // Ve a Firebase Console → App Check → Web → reCAPTCHA v3 y pega la clave aquí
-    // window.__app_check_site_key = 'TU_RECAPTCHA_V3_SITE_KEY';
-  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Configuración dinámica de entorno y aislamiento de proyectos -->
+  <script src="config/env.config.js"></script>
 </head>
 <body>
+  <header class="mobile-topbar" aria-label="Barra superior móvil">
   <button id="mobile-menu-toggle" class="mobile-menu-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Abrir menú principal">
     <span class="material-symbols-outlined" aria-hidden="true">menu</span>
     <span>Menú</span>
-  </button>
+    </button>
+    <div class="mobile-topbar-brand">
+      <img class="mobile-topbar-logo" src="https://i.imgur.com/bMT1rDc.jpeg" alt="Logo">
+      <span class="mobile-topbar-title">MI POTRERO</span>
+    </div>
+  </header>
   <div class="layout">
     <div id="mobile-sidebar-backdrop" class="mobile-sidebar-backdrop hidden" aria-hidden="true"></div>
     <aside class="sidebar" id="sidebar" aria-label="Menú principal">
@@ -152,168 +140,566 @@
 
       <div id="content-container" class="hidden">
         <section id="explorar-section" class="content-section">
-          <div class="explorar-container">
-            <div class="explorar-left-column">
-              <h2 class="explorar-title">CONOCÉ MI<br>POTRERO</h2>
-              <p class="explorar-subtitle">La comunidad futbolera que une pasión y tecnología en un mismo lugar.</p>
+          <!-- 1. Bienvenida breve y personalizada -->
+          <div class="explorar-hero">
+            <div class="explorar-badge">
+              <span class="explorar-badge-dot"></span>
+              <span>Plataforma de Fútbol Amateur</span>
             </div>
-            <div class="explorar-center-column">
-              <div class="Conocenos">
-                  <p>Somos Mi Potrero, un equipo de futbolistas y emprendedores mendocinos que entendió un gran desafío: el fútbol amateur, aunque lleno de pasión, carecía de herramientas para su organización y crecimiento. Nacimos para simplificar lo complejo y potenciar lo que amamos.</p>
-                  <p>Nuestra propuesta es una plataforma sport tech pensada para mucho más que gestionar partidos. Es una red social del fútbol donde la tecnología acompaña la pasión: facilita reservas, conecta jugadores y ofrece datos para un juego más inteligente y divertido. Creemos en la transparencia, la innovación y el fair play como pilares de una comunidad sólida y en constante evolución.</p>
+            <h2 class="explorar-greeting">¡Hola, <span id="explorar-user-name">Jugador</span>!</h2>
+            <p class="explorar-lead">Encontrá tu próximo partido, organizá los encuentros de tu equipo o sumate como jugador libre en canchas de Mendoza.</p>
+          </div>
+
+          <!-- 2. Acciones principales destacadas -->
+          <div class="explorar-actions-grid">
+            <article class="explorar-action-card card-primary">
+              <div class="action-card-header">
+                <div class="action-card-icon-box">
+                  <span class="material-symbols-outlined" aria-hidden="true">sports_soccer</span>
+                </div>
+                <span class="action-card-pill">Encuentros abiertos</span>
+              </div>
+              <div class="action-card-body">
+                <h3>Encontrar un partido</h3>
+                <p>Explorá los cupos abiertos en Mendoza. Sumate con tu equipo o postulate como jugador libre.</p>
+              </div>
+              <div class="action-card-footer">
+                <a href="#partidos" class="btn btn-primary w-100">
+                  <span>Ver partidos disponibles</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                </a>
+              </div>
+            </article>
+
+            <article class="explorar-action-card card-secondary">
+              <div class="action-card-header">
+                <div class="action-card-icon-box">
+                  <span class="material-symbols-outlined" aria-hidden="true">add_circle</span>
+                </div>
+                <span class="action-card-pill">Para capitanes</span>
+              </div>
+              <div class="action-card-body">
+                <h3>Crear un partido</h3>
+                <p>Elegí día, horario y cancha en complejos habilitados. Invitá a tu rival o dejá los cupos abiertos.</p>
+              </div>
+              <div class="action-card-footer">
+                <a href="#crear" class="btn btn-secundario w-100">
+                  <span>Crear nuevo partido</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                </a>
+              </div>
+            </article>
+          </div>
+
+          <!-- 3 y 5. Acceso a los partidos del usuario y estado informativo -->
+          <div class="explorar-panel">
+            <div class="explorar-panel-head">
+              <div class="panel-head-icon">
+                <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
+              </div>
+              <div class="panel-head-text">
+                <h3>Mi actividad deportiva</h3>
+                <p class="text-secondary">Consultá los partidos que organizás o confirmaste.</p>
+              </div>
+              <a href="#partidos" class="btn-link-action">
+                <span>Ir a Mis Partidos</span>
+                <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+              </a>
+            </div>
+
+            <div class="explorar-panel-body">
+              <div class="activity-status-card">
+                <div class="activity-icon-wrap">
+                  <span class="material-symbols-outlined" aria-hidden="true">scoreboard</span>
+                </div>
+                <div class="activity-info">
+                  <span class="activity-tag">Agenda activa</span>
+                  <h4>Seguimiento en tiempo real</h4>
+                  <p>Revisá el estado de confirmaciones, rivales y cupos de tus partidos.</p>
+                </div>
+                <div class="activity-action">
+                  <a href="#partidos" class="btn btn-secundario btn-compact">Revisar partidos</a>
+                </div>
               </div>
             </div>
-            <div class="explorar-right-column">
-              <div class="imagen-portada">
-                <img class="imagen-portada-img" src="https://i.imgur.com/bMT1rDc.jpeg" alt="Logo">
+          </div>
+
+          <!-- 4. Contenido deportivo útil con datos reales disponibles -->
+          <div class="explorar-utility-row">
+            <article class="utility-tile">
+              <div class="utility-tile-icon">
+                <span class="material-symbols-outlined" aria-hidden="true">groups</span>
               </div>
-            </div>
+              <div class="utility-tile-content">
+                <span class="utility-tile-kicker">Comunidad</span>
+                <h4>Equipos registrados</h4>
+                <p>Descubrí escuadras activas en la plataforma, mirá sus integrantes o solicitá unirte.</p>
+                <a href="#equipos" class="utility-tile-link">
+                  <span>Ver directorio de equipos</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                </a>
+              </div>
+            </article>
+
+            <article class="utility-tile">
+              <div class="utility-tile-icon">
+                <span class="material-symbols-outlined" aria-hidden="true">stadium</span>
+              </div>
+              <div class="utility-tile-content">
+                <span class="utility-tile-kicker">Complejos deportivos</span>
+                <h4>Canchas verificadas</h4>
+                <p>Sedes oficiales en Mendoza: La Cantera, El Cubo, Marista Camp y Mendoza Fútbol.</p>
+                <a href="#crear" class="utility-tile-link">
+                  <span>Elegir cancha al crear</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                </a>
+              </div>
+            </article>
           </div>
         </section>
 
         <section id="crear-section" class="content-section hidden">
-
-          <h2>Crear Partido</h2>
-
-          <form id="crear-partido-form">
-
-            <label for="crearPartidoConEquipo">Crear partido con mi equipo:</label>
-
-            <select id="crearPartidoConEquipo" required>
-
-              <option value="">Selecciona tu equipo</option>
-
-            </select><br /><br />
-
-            <p>Confirmaremos la cancha hasta 72 horas antes del encuentro.</p><br />
-
-            <label for="fecha">Fecha y hora:</label>
-
-            <input type="datetime-local" id="fecha" required /><br /><br />
-
-            <label for="tipoFutbol">Tipo de futbol:</label>
-
-            <select id="tipoFutbol" required>
-
-              <option value="">Selecciona el tipo de futbol</option>
-
-              <option value="Futbol 7">Futbol 7</option>
-
-            </select><br /><br />
-
-            <div id="lugar-partido-wrapper" class="hidden">
-
-              <label for="lugar-partido">Selecciona la cancha:</label>
-
-              <select id="lugar-partido">
-
-                <option value="">Elige una cancha disponible</option>
-
-              </select>
-
-              <p id="lugar-partido-detalle" class="pitch-detail hidden"></p>
-
-            </div><br />
-
-            <button id="btnCrear" type="submit">Crear partido</button>
-
-          </form>
-
-          <div id="mensaje-crear" class="mensaje"></div>
-
-
-
-          <div class="crear-equipo-card">
-
-            <h3>Crear Equipo</h3>
-
-            <p>Dale identidad a tu equipo: descripción, color y escudo.</p>
-
-            <form id="create-team-form" class="team-form" autocomplete="off">
-
-              <label for="create-team-name">Nombre del equipo</label>
-
-              <input type="text" id="create-team-name" placeholder="Ej: Potreros FC" required />
-
-
-
-              <label for="create-team-description">Descripción breve</label>
-
-              <textarea id="create-team-description" maxlength="400" placeholder="Contanos cómo juega tu equipo" required></textarea>
-
-
-
-              <label for="create-team-color-name">Color de remera</label>
-
-              <input type="text" id="create-team-color-name" placeholder="Ej: Verde y dorado" required />
-
-
-
-              <label for="create-team-color">Selecciona el tono principal</label>
-
-              <div class="color-picker-control">
-
-                <input type="color" id="create-team-color" value="#12643a" />
-
-                <span id="create-team-color-preview">#12643a</span>
-
-              </div>
-
-
-
-              <label for="create-team-shield">Escudo o foto del equipo</label>
-
-              <input type="file" id="create-team-shield" accept="image/*" />
-
-              <small class="form-hint">Formatos JPG o PNG, max 2 MB.</small>
-
-
-
-              <button type="submit" class="btn-secundario w-100">Crear equipo</button>
-
-            </form>
-
-            <div id="create-team-feedback" class="mensaje hidden"></div>
-
+          <div class="section-heading">
+            <p class="section-eyebrow">Organización deportiva</p>
+            <h2>Crear un nuevo partido</h2>
+            <p>Elegí la fecha, modalidad y cancha para armar tu encuentro en Mendoza e invitar a otros equipos o jugadores libres.</p>
           </div>
 
+          <div class="create-match-wrapper">
+            <form id="crear-partido-form" class="create-match-form" novalidate>
+              
+              <!-- BLOQUE 1: Información del partido -->
+              <fieldset class="form-block">
+                <legend class="form-block-legend">
+                  <span class="block-icon">⚽</span>
+                  <span class="block-title">1. Información del partido</span>
+                  <span class="block-desc">Definí con qué equipo jugás, la modalidad y el horario</span>
+                </legend>
+
+                <div class="form-field-group">
+                  <label for="crearPartidoConEquipo" class="form-label">
+                    Equipo organizador <span class="req-star" aria-hidden="true">*</span>
+                    <span class="visually-hidden">(campo obligatorio)</span>
+                  </label>
+                  <select id="crearPartidoConEquipo" class="form-input" required aria-required="true" aria-describedby="hint-crear-equipo error-crear-equipo">
+                    <option value="">Selecciona tu equipo</option>
+                  </select>
+                  <p class="field-hint" id="hint-crear-equipo">Debés ser capitán o integrante registrado de tu equipo.</p>
+                  <p class="field-error hidden" id="error-crear-equipo" role="alert"></p>
+                </div>
+
+                <div class="form-grid-row">
+                  <div class="form-field-group">
+                    <label for="tipoFutbol" class="form-label">
+                      Tipo de fútbol <span class="req-star" aria-hidden="true">*</span>
+                      <span class="visually-hidden">(campo obligatorio)</span>
+                    </label>
+                    <select id="tipoFutbol" class="form-input" required aria-required="true" aria-describedby="hint-tipo-futbol error-tipo-futbol">
+                      <option value="">Selecciona el tipo de fútbol</option>
+                      <option value="Futbol 7">Fútbol 7 (7 vs 7 · 14 jugadores)</option>
+                      <option value="Futbol 5">Fútbol 5 (5 vs 5 · 10 jugadores)</option>
+                    </select>
+                    <p class="field-hint" id="hint-tipo-futbol">Fútbol 7 requiere cancha confirmada; Fútbol 5 se coordina sede.</p>
+                    <p class="field-error hidden" id="error-tipo-futbol" role="alert"></p>
+                  </div>
+
+                  <div class="form-field-group">
+                    <label for="fecha" class="form-label">
+                      Fecha y hora del partido <span class="req-star" aria-hidden="true">*</span>
+                      <span class="visually-hidden">(campo obligatorio)</span>
+                    </label>
+                    <input type="datetime-local" id="fecha" class="form-input" required aria-required="true" aria-describedby="hint-fecha error-fecha" />
+                    <p class="field-hint" id="hint-fecha">Anticipación mínima: al menos 24 horas antes.</p>
+                    <p class="field-error hidden" id="error-fecha" role="alert"></p>
+                  </div>
+                </div>
+              </fieldset>
+
+              <!-- BLOQUE 2: Lugar y Cancha -->
+              <fieldset class="form-block">
+                <legend class="form-block-legend">
+                  <span class="block-icon">📍</span>
+                  <span class="block-title">2. Sede y cancha</span>
+                  <span class="block-desc">Elegí el complejo habilitado para tu encuentro</span>
+                </legend>
+
+                <div id="lugar-partido-wrapper" class="hidden">
+                  <div class="form-field-group">
+                    <label for="lugar-partido" class="form-label">
+                      Complejo deportivo en Mendoza <span class="pitch-req-star req-star" aria-hidden="true">*</span>
+                      <span class="visually-hidden">(campo obligatorio para Fútbol 7)</span>
+                    </label>
+                    <select id="lugar-partido" class="form-input" aria-describedby="lugar-partido-detalle error-lugar-partido">
+                      <option value="">Elige una cancha disponible</option>
+                    </select>
+                    <p id="lugar-partido-detalle" class="pitch-detail hidden"></p>
+                    <p class="field-error hidden" id="error-lugar-partido" role="alert"></p>
+                  </div>
+                </div>
+
+                <div id="lugar-partido-f5-notice" class="pitch-notice-box hidden">
+                  <div class="notice-icon">ℹ️</div>
+                  <div class="notice-body">
+                    <strong>Coordinación previa para Fútbol 5</strong>
+                    <p>Para la modalidad Fútbol 5, confirmaremos la cancha hasta 72 horas antes del encuentro de mutuo acuerdo con el rival.</p>
+                  </div>
+                </div>
+              </fieldset>
+
+              <!-- BLOQUE 3: Organización y Reglas -->
+              <fieldset class="form-block">
+                <legend class="form-block-legend">
+                  <span class="block-icon">🏷️</span>
+                  <span class="block-title">3. Organización y cupos</span>
+                  <span class="block-desc">Transparencia en costos, cupos y convocatoria</span>
+                </legend>
+
+                <div class="org-summary-grid">
+                  <div class="org-summary-card">
+                    <span class="summary-kicker">Costo por jugador</span>
+                    <strong class="summary-value" id="summary-player-cost">$5.500 ARS</strong>
+                    <span class="summary-sub">Costo fijo por turno individual</span>
+                  </div>
+                  <div class="org-summary-card">
+                    <span class="summary-kicker">Capacidad total</span>
+                    <strong class="summary-value" id="summary-match-capacity">14 cupos</strong>
+                    <span class="summary-sub" id="summary-modality-hint">7 vs 7 jugadores</span>
+                  </div>
+                  <div class="org-summary-card">
+                    <span class="summary-kicker">Convocatoria</span>
+                    <strong class="summary-value">Búsqueda abierta</strong>
+                    <span class="summary-sub">Admite rival y jugadores libres</span>
+                  </div>
+                </div>
+              </fieldset>
+
+              <!-- BLOQUE 4: Revisión y Confirmación (Live Preview) -->
+              <fieldset class="form-block preview-block">
+                <legend class="form-block-legend">
+                  <span class="block-icon">📋</span>
+                  <span class="block-title">4. Revisión del partido</span>
+                  <span class="block-desc">Verificá los detalles antes de publicar el encuentro</span>
+                </legend>
+
+                <div class="create-preview-card" id="create-preview-card">
+                  <div class="preview-header">
+                    <span class="preview-tag" id="preview-modality-badge">⚽ Modalidad a definir</span>
+                    <span class="preview-status-pill" id="preview-status-pill">⚡ Busca rival</span>
+                  </div>
+                  <div class="preview-details">
+                    <div class="preview-row">
+                      <span class="preview-icon">📅</span>
+                      <strong id="preview-date-display">Fecha a definir</strong>
+                    </div>
+                    <div class="preview-row">
+                      <span class="preview-icon">📍</span>
+                      <span id="preview-location-display">Cancha a coordinar</span>
+                    </div>
+                    <div class="preview-row">
+                      <span class="preview-icon">🛡️</span>
+                      <span>Organiza: <strong id="preview-team-display">Selecciona tu equipo</strong></span>
+                    </div>
+                    <div class="preview-row">
+                      <span class="preview-icon">👥</span>
+                      <span id="preview-cupos-display">Cupos: 14 jugadores (7 por equipo)</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-actions">
+                  <button id="btnCrear" type="submit" class="btn btn-primary btn-submit-match" disabled>
+                    <span class="btn-text">Crear partido</span>
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+
+            <div id="mensaje-crear" class="mensaje" role="alert" aria-live="polite"></div>
+          </div>
+
+
+
+          <div class="create-team-callout-card">
+            <div class="create-team-callout-content">
+              <div class="callout-icon" aria-hidden="true">🛡️</div>
+              <div class="callout-text">
+                <h3>¿Querés armar tu propio equipo?</h3>
+                <p>Personalizá colores, cargá tu escudo y administrá las solicitudes de jugadores en la sección Equipos.</p>
+              </div>
+            </div>
+            <button type="button" class="btn-secundario btn-go-create-team" id="btn-goto-crear-equipo">
+              Gestionar o crear equipo →
+            </button>
+          </div>
         </section>
 
         <section id="equipos-section" class="content-section hidden">
-
-          <h2>Equipos de la comunidad</h2>
-
-          <p>Descubre quienes ya juegan y solicita unirte.</p>
-
-          <div id="teams-directory" class="teams-grid">
-
-            <p>Cargando equipos...</p>
-
+          <div class="section-heading teams-section-heading">
+            <div class="heading-content">
+              <p class="section-eyebrow">Comunidad y Planteles</p>
+              <h2>Equipos de Mi Potrero</h2>
+              <p>Explorá escuadras activas, postulate para sumarte o administrá tus propios equipos.</p>
+            </div>
+            <button type="button" class="btn-primary btn-header-create-team" id="btn-header-crear-equipo">
+              + Crear equipo
+            </button>
           </div>
 
+          <!-- Selector de pestañas de equipos -->
+          <div class="teams-view-switch" id="teams-view-switch" role="tablist" aria-label="Vistas de equipos">
+            <button type="button" class="team-view-btn active" id="tab-explorar-equipos" role="tab" aria-selected="true" aria-controls="panel-explorar-equipos" data-tab="explorar">
+              <span>Explorar</span>
+              <span class="tab-counter" id="badge-explorar-equipos-count">0</span>
+            </button>
+            <button type="button" class="team-view-btn" id="tab-mis-equipos" role="tab" aria-selected="false" aria-controls="panel-mis-equipos" data-tab="mis-equipos">
+              <span>Mis equipos</span>
+              <span class="tab-counter" id="badge-mis-equipos-count">0</span>
+            </button>
+            <button type="button" class="team-view-btn" id="tab-solicitudes-equipos" role="tab" aria-selected="false" aria-controls="panel-solicitudes-equipos" data-tab="solicitudes">
+              <span>Solicitudes</span>
+              <span class="tab-counter badge-solicitudes" id="badge-solicitudes-equipos-count">0</span>
+            </button>
+            <button type="button" class="team-view-btn" id="tab-crear-equipo" role="tab" aria-selected="false" aria-controls="panel-crear-equipo" data-tab="crear">
+              <span>Crear equipo</span>
+            </button>
+          </div>
+
+          <!-- PANEL 1: EXPLORAR EQUIPOS -->
+          <div id="panel-explorar-equipos" class="team-tab-panel" role="tabpanel" aria-labelledby="tab-explorar-equipos">
+            <div class="teams-toolbar">
+              <div class="teams-search-box">
+                <span class="search-icon" aria-hidden="true">🔍</span>
+                <input type="search" id="teams-search-input" class="teams-search-input" placeholder="Buscar por equipo, capitán o color..." autocomplete="off" aria-label="Buscar equipos" />
+                <button type="button" id="teams-search-clear" class="teams-search-clear hidden" aria-label="Limpiar búsqueda">✕</button>
+              </div>
+              <div class="teams-filter-chips" role="group" aria-label="Filtros rápidos">
+                <button type="button" class="team-chip-filter active" data-filter="all">Todos</button>
+                <button type="button" class="team-chip-filter" data-filter="vacantes">Con cupos / Buscan gente</button>
+              </div>
+            </div>
+
+            <div id="teams-directory" class="teams-grid" aria-live="polite">
+              <p>Cargando equipos...</p>
+            </div>
+          </div>
+
+          <!-- PANEL 2: MIS EQUIPOS -->
+          <div id="panel-mis-equipos" class="team-tab-panel hidden" role="tabpanel" aria-labelledby="tab-mis-equipos">
+            <div class="panel-intro-bar">
+              <div>
+                <h3>Equipos donde jugás</h3>
+                <p>Equipos que fundaste o a los que te incorporaste como jugador.</p>
+              </div>
+              <button type="button" class="btn-secundario btn-sm" id="btn-shortcut-crear-equipo">+ Crear otro equipo</button>
+            </div>
+            <div id="equipos-my-teams-list" class="my-teams-grid" aria-live="polite">
+              <p>Cargando tus equipos...</p>
+            </div>
+          </div>
+
+          <!-- PANEL 3: SOLICITUDES DE INGRESO -->
+          <div id="panel-solicitudes-equipos" class="team-tab-panel hidden" role="tabpanel" aria-labelledby="tab-solicitudes-equipos">
+            <div class="panel-intro-bar">
+              <div>
+                <h3>Solicitudes de postulantes</h3>
+                <p>Jugadores que quieren sumarse a tus equipos. Como capitán podés aceptar o rechazar.</p>
+              </div>
+            </div>
+            <div id="equipos-join-requests-list" class="join-requests-container" aria-live="polite">
+              <p>Cargando solicitudes...</p>
+            </div>
+          </div>
+
+          <!-- PANEL 4: CREAR EQUIPO -->
+          <div id="panel-crear-equipo" class="team-tab-panel hidden" role="tabpanel" aria-labelledby="tab-crear-equipo">
+            <div class="create-team-layout">
+              <!-- Formulario de creación (IDs preservados exactamente) -->
+              <div class="create-team-form-card">
+                <div class="card-head">
+                  <span class="step-badge">Nueva Escuadra</span>
+                  <h3>Fundá tu equipo</h3>
+                  <p>Definí el nombre, estilo, colores de camiseta y cargá el escudo oficial.</p>
+                </div>
+
+                <form id="create-team-form" class="team-form" autocomplete="off">
+                  <div class="form-group">
+                    <label for="create-team-name">Nombre del equipo <span class="required-mark">*</span></label>
+                    <input type="text" id="create-team-name" placeholder="Ej: Potreros FC, La Máquina..." required maxlength="60" />
+                    <span class="field-error" id="error-team-name"></span>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="create-team-description">Descripción breve <span class="required-mark">*</span></label>
+                    <textarea id="create-team-description" maxlength="400" rows="3" placeholder="Contanos cómo juega el equipo, nivel o frecuencia..." required></textarea>
+                    <span class="field-error" id="error-team-desc"></span>
+                  </div>
+
+                  <div class="form-row-duo">
+                    <div class="form-group">
+                      <label for="create-team-color-name">Nombre del color <span class="required-mark">*</span></label>
+                      <input type="text" id="create-team-color-name" placeholder="Ej: Verde y dorado" required maxlength="80" />
+                      <span class="field-error" id="error-team-color-name"></span>
+                    </div>
+
+                    <div class="form-group">
+                      <label for="create-team-color">Color principal</label>
+                      <div class="color-picker-control">
+                        <input type="color" id="create-team-color" value="#12643a" />
+                        <span id="create-team-color-preview">#12643a</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="create-team-shield">Escudo o logo del equipo</label>
+                    <div class="file-input-wrapper">
+                      <input type="file" id="create-team-shield" accept="image/*" />
+                    </div>
+                    <small class="form-hint">Formatos JPG o PNG, máximo 2 MB. Preferentemente cuadrado.</small>
+                  </div>
+
+                  <div class="form-actions">
+                    <button type="submit" class="btn-primary w-100" id="btn-submit-create-team">
+                      Crear y registrar equipo
+                    </button>
+                  </div>
+                </form>
+
+                <div id="create-team-feedback" class="mensaje hidden" role="alert" aria-live="polite"></div>
+              </div>
+
+              <!-- Vista previa en tiempo real -->
+              <aside class="create-team-preview-sidebar" aria-label="Vista previa del equipo">
+                <div class="preview-sticky-wrap">
+                  <div class="preview-header">
+                    <span class="preview-pill-badge">Vista previa</span>
+                    <span class="preview-hint">Así lo verán los demás jugadores</span>
+                  </div>
+
+                  <article class="team-card team-card-preview" id="team-live-preview-card" style="--team-accent: #12643a; --team-accent-soft: rgba(18, 100, 58, 0.25); --team-accent-muted: rgba(18, 100, 58, 0.12);">
+                    <div class="team-card-banner" id="preview-team-banner">
+                      <div class="team-card-shield-avatar" id="preview-team-shield-box">
+                        <span id="preview-team-shield-fallback" class="shield-fallback">🛡️</span>
+                        <img id="preview-team-shield-img" src="" alt="Escudo preview" class="hidden" />
+                      </div>
+                    </div>
+                    <div class="team-card-body">
+                      <div class="team-card-title-row">
+                        <h4 id="preview-team-name">Nombre de tu equipo</h4>
+                        <span class="team-role-pill role-captain">👑 Sos Capitán</span>
+                      </div>
+                      <p id="preview-team-description">La descripción de tu escuadra aparecerá aquí mientras escribís.</p>
+                      
+                      <div class="team-card-meta">
+                        <span class="meta-tag meta-players">👥 1 jugador (vos)</span>
+                        <span class="meta-tag meta-color" id="preview-team-color-tag">
+                          <span class="color-dot" id="preview-color-dot" style="background-color: #12643a;"></span>
+                          <span id="preview-team-color-text">Verde y dorado</span>
+                        </span>
+                      </div>
+
+                      <div class="team-preview-roster">
+                        <span class="roster-title">Plantel inicial:</span>
+                        <span class="roster-item" id="preview-team-captain-name">Vos (Capitán)</span>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+              </aside>
+            </div>
+          </div>
         </section>
 
 
 
         <section id="partidos-section" class="content-section hidden">
           <div class="section-heading">
-            <p class="section-eyebrow">Agenda inteligente</p>
+            <p class="section-eyebrow">Agenda deportiva</p>
             <h2>Partidos y disponibilidad</h2>
             <p>Elegí dónde sumarte, consultá cupos y seguí el estado de cada encuentro en tiempo real.</p>
           </div>
+
+          <!-- Selector de vista: Disponibles / Mis Partidos -->
+          <div class="matches-view-switch" id="matches-view-switch" role="tablist" aria-label="Vistas de partidos">
+            <button type="button" class="view-switch-btn active" data-view="disponibles" role="tab" aria-selected="true" id="tab-btn-disponibles">
+              <span class="tab-icon">⚽</span>
+              <span class="tab-label">Disponibles</span>
+              <span id="badge-disponibles-count" class="tab-count-badge hidden">0</span>
+            </button>
+            <button type="button" class="view-switch-btn" data-view="mis-partidos" role="tab" aria-selected="false" id="tab-btn-mis-partidos">
+              <span class="tab-icon">📋</span>
+              <span class="tab-label">Mis partidos</span>
+              <span id="badge-mis-count" class="tab-count-badge hidden">0</span>
+            </button>
+          </div>
+
           <div class="matches-grid">
-            <article class="match-panel">
+            <!-- Panel de Partidos Disponibles -->
+            <article class="match-panel view-panel-disponibles active-view" id="panel-disponibles">
               <header class="panel-head">
-                <h3>Partidos disponibles</h3>
-                <p>Sumate o invitá a tu equipo en los cupos que siguen abiertos.</p>
+                <div class="panel-head-titles">
+                  <h3>Encuentros abiertos</h3>
+                  <p>Sumate con tu equipo o postulate como jugador libre en canchas de Mendoza.</p>
+                </div>
+                <a href="#crear" data-nav="crear" class="btn btn-secondary btn-sm panel-head-action">
+                  <span>+</span> Crear partido
+                </a>
               </header>
+
+              <!-- Barra de filtros compacta -->
+              <div class="matches-filter-bar" id="matches-filter-bar">
+                <div class="filter-group">
+                  <label for="filter-fecha" class="filter-label">Fecha</label>
+                  <select id="filter-fecha" class="filter-select" aria-label="Filtrar por fecha">
+                    <option value="all">Todas</option>
+                    <option value="today">Hoy</option>
+                    <option value="tomorrow">Mañana</option>
+                    <option value="upcoming">Próximos días</option>
+                  </select>
+                </div>
+                <div class="filter-group">
+                  <label for="filter-modalidad" class="filter-label">Modalidad</label>
+                  <select id="filter-modalidad" class="filter-select" aria-label="Filtrar por modalidad">
+                    <option value="all">Todas</option>
+                    <option value="Futbol 5">Fútbol 5</option>
+                    <option value="Futbol 7">Fútbol 7</option>
+                  </select>
+                </div>
+                <div class="filter-group">
+                  <label for="filter-cancha" class="filter-label">Cancha</label>
+                  <select id="filter-cancha" class="filter-select" aria-label="Filtrar por cancha">
+                    <option value="all">Todas</option>
+                  </select>
+                </div>
+                <div class="filter-group">
+                  <label for="filter-cupos" class="filter-label">Búsqueda</label>
+                  <select id="filter-cupos" class="filter-select" aria-label="Filtrar por tipo de cupo">
+                    <option value="all">Todo</option>
+                    <option value="team">Busca equipo</option>
+                    <option value="individual">Busca libres</option>
+                  </select>
+                </div>
+                <div class="filter-actions">
+                  <button type="button" id="btn-clear-filters" class="btn-clear-filters" title="Restablecer filtros">
+                    Limpiar
+                  </button>
+                </div>
+              </div>
+
+              <!-- Lista de partidos disponibles esperada por app.js -->
               <div id="lista-partidos" class="panel-body"></div>
             </article>
-            <article class="match-panel">
+
+            <!-- Panel de Mis Partidos -->
+            <article class="match-panel view-panel-mis-partidos" id="panel-mis-partidos">
               <header class="panel-head">
-                <h3>Mis partidos</h3>
-                <p>Seguimiento de los encuentros que organizás o confirmaste.</p>
+                <div class="panel-head-titles">
+                  <h3>Mis partidos</h3>
+                  <p>Seguimiento de los encuentros que organizás o en los que ya confirmaste tu presencia.</p>
+                </div>
               </header>
+
+              <!-- Lista de mis partidos esperada por app.js -->
               <div id="mis-partidos" class="panel-body"></div>
             </article>
           </div>
@@ -511,6 +897,88 @@
       </ul>
     </div>
   </footer>
+  <!-- MODAL: SOLICITAR UNIRSE A UN EQUIPO -->
+  <div id="modal-team-join-request" class="team-modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-team-join-title">
+    <div class="team-modal-backdrop" id="modal-team-join-backdrop"></div>
+    <div class="team-modal-content">
+      <div class="modal-header">
+        <div class="modal-header-icon" aria-hidden="true">🙋‍♂️</div>
+        <div>
+          <h3 id="modal-team-join-title">Pedir unirme a un equipo</h3>
+          <p id="modal-team-join-subtitle" class="modal-sub">Tu solicitud será enviada al capitán para su aprobación.</p>
+        </div>
+        <button type="button" class="btn-close-modal" id="btn-close-team-join" aria-label="Cerrar modal">✕</button>
+      </div>
+
+      <div class="modal-team-info-badge" id="modal-team-join-badge">
+        <span class="badge-team-name" id="modal-team-join-name">Equipo</span>
+      </div>
+
+      <div class="form-group">
+        <label for="team-join-message">Mensaje para el capitán (opcional)</label>
+        <textarea id="team-join-message" maxlength="300" rows="3" placeholder="Contale en qué puesto jugás, disponibilidad horaria o experiencia..."></textarea>
+        <div class="char-counter"><span id="team-join-char-count">0</span> / 300</div>
+      </div>
+
+      <div id="team-join-modal-feedback" class="mensaje hidden" role="alert"></div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secundario" id="btn-cancel-team-join">Cancelar</button>
+        <button type="button" class="btn-primary" id="btn-submit-team-join">Enviar solicitud</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: INVITAR JUGADOR A MI EQUIPO -->
+  <div id="modal-team-invite" class="team-modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-team-invite-title">
+    <div class="team-modal-backdrop" id="modal-team-invite-backdrop"></div>
+    <div class="team-modal-content">
+      <div class="modal-header">
+        <div class="modal-header-icon" aria-hidden="true">✉️</div>
+        <div>
+          <h3 id="modal-team-invite-title">Invitar jugador al equipo</h3>
+          <p id="modal-team-invite-subtitle" class="modal-sub">Buscá un jugador registrado o ingresá su email directamente.</p>
+        </div>
+        <button type="button" class="btn-close-modal" id="btn-close-team-invite" aria-label="Cerrar modal">✕</button>
+      </div>
+
+      <div class="modal-team-info-badge" id="modal-team-invite-badge">
+        <span class="badge-team-name" id="modal-team-invite-name">Mi Equipo</span>
+      </div>
+
+      <div class="invite-mode-switch">
+        <div class="form-group">
+          <label for="team-invite-search-input">Buscar jugador por nombre</label>
+          <div class="search-input-wrap">
+            <input type="text" id="team-invite-search-input" placeholder="Escribí al menos 2 letras..." autocomplete="off" />
+            <span class="search-status-spinner hidden" id="team-invite-search-spinner">⏳</span>
+          </div>
+          <div id="team-invite-search-results" class="player-search-results hidden" role="listbox"></div>
+        </div>
+
+        <div class="or-separator"><span>o por email</span></div>
+
+        <div class="form-group">
+          <label for="team-invite-email-input">Email del jugador</label>
+          <input type="email" id="team-invite-email-input" placeholder="ejemplo@correo.com" />
+          <small class="form-hint">Le llegará una notificación e invitación directa a su cuenta.</small>
+        </div>
+      </div>
+
+      <div id="team-invite-selected-player" class="selected-player-pill hidden">
+        <span>Invitando a: <strong id="selected-player-name"></strong> (<span id="selected-player-email"></span>)</span>
+        <button type="button" id="btn-clear-selected-player" class="btn-chip-remove" aria-label="Quitar selección">✕</button>
+      </div>
+
+      <div id="team-invite-modal-feedback" class="mensaje hidden" role="alert"></div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secundario" id="btn-cancel-team-invite">Cancelar</button>
+        <button type="button" class="btn-primary" id="btn-submit-team-invite">Enviar invitación</button>
+      </div>
+    </div>
+  </div>
+
   <div id="phone-verification-modal" class="phone-modal hidden">
     <div class="phone-modal-content">
       <h3>Verificar teléfono</h3>

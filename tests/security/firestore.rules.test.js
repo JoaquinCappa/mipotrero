@@ -25,8 +25,8 @@ async function main() {
     const aliceDb = alice.firestore();
     const bobDb = bob.firestore();
 
-    // Usuario puede crear su propio perfil.
-    await assertSucceeds(
+    // Usuario NO puede crear su propio perfil desde el cliente (solo el backend).
+    await assertFails(
       aliceDb.collection('users').doc('alice').set({
         nombre: 'Alice',
         email: 'alice@test.com',

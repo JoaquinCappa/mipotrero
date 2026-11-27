@@ -30,7 +30,8 @@ service cloud.firestore {
     // Nueva colección de usuarios (utilizada por el frontend)
     match /users/{uid} {
       allow read: if isCurrentUser(uid);
-      allow create: if isCurrentUser(uid);
+      // El perfil solo lo crea el backend (/auth/register); evita escribir phoneVerified, teams, etc.
+      allow create: if false;
       allow update: if isCurrentUser(uid) && onlyOwnProfileFieldsChanged();
       allow delete: if false;
     }
@@ -38,7 +39,8 @@ service cloud.firestore {
     // Compatibilidad con la colección legacy "usuarios"
     match /usuarios/{uid} {
       allow read: if isCurrentUser(uid);
-      allow create: if isCurrentUser(uid);
+      // El perfil solo lo crea el backend (/auth/register); evita escribir phoneVerified, teams, etc.
+      allow create: if false;
       allow update: if isCurrentUser(uid) && onlyOwnProfileFieldsChanged();
       allow delete: if false;
     }
