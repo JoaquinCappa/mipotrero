@@ -1982,6 +1982,11 @@ const subscribeUserMatches = () => {
         <p>Equipo B: ${teamB}</p>
         ${renderIndividuals(match)}
         ${renderStatusBlock(status)}
+        ${
+          match.isCaptainA && !status.isCancelled && !status.isCompleted
+            ? `<button type="button" class="btn-danger btn-danger-outline btn-cancel-match" data-match-id="${escapeHtml(match.id)}">Cancelar partido</button>`
+            : ""
+        }
       </div>`;
   };
 
@@ -2718,6 +2723,9 @@ const loadUserTeamsForProfile = async (force = false) => {
               <ul>${members || "<li>Sin jugadores cargados</li>"}</ul>
             </div>
             ${captainTools}
+            <button type="button" class="btn-danger btn-danger-outline btn-leave-team" data-team-id="${escapeHtml(team.id)}" data-team-name="${teamName}" data-owner="${isOwner ? "1" : ""}" data-members="${team.memberNames?.length || 1}">
+              Salir del equipo
+            </button>
           </article>`;
       })
       .join("");
@@ -4223,6 +4231,47 @@ const deleteMyAccount = async () => {
   }
 };
 
+// Acciones de tarjetas (se delegan porque las tarjetas se re-renderizan seguido).
+const setupCardActions = () => {
+  document.addEventListener("click", async (event) => {
+    const leaveBtn = event.target.closest(".btn-leave-team");
+    const cancelBtn = event.target.closest(".btn-cancel-match");
+    if (!leaveBtn && !cancelBtn) return;
+
+    if (leaveBtn) {
+      const { teamId, teamName, owner, members } = leaveBtn.dataset;
+      const alone = Number(members) <= 1;
+      const warning = alone
+        ? "Sos el único integrante: el equipo se va a eliminar."
+        : owner
+        ? "Sos el capitán: la capitanía pasa a otro integrante."
+        : "Vas a dejar de ser parte del plantel.";
+      if (!window.confirm(`¿Salir de ${teamName}?\n${warning}`)) return;
+      leaveBtn.disabled = true;
+      try {
+        const result = await callApiWithRetry("/equipos/leave", { method: "POST", body: { teamId } });
+        showGlobalMessage(result?.mensaje || "Saliste del equipo.", "exito");
+        await loadUserTeamsForProfile(true);
+        loadTeamsDirectory(true);
+      } catch (error) {
+        showGlobalMessage(error?.data?.mensaje || "No se pudo salir del equipo.", "error");
+        leaveBtn.disabled = false;
+      }
+      return;
+    }
+
+    if (!window.confirm("¿Cancelar este partido? Vamos a avisar al rival y a los jugadores anotados.")) return;
+    cancelBtn.disabled = true;
+    try {
+      const result = await callApiWithRetry("/partidos/cancel", { method: "POST", body: { matchId: cancelBtn.dataset.matchId } });
+      showGlobalMessage(result?.mensaje || "Partido cancelado.", "exito");
+    } catch (error) {
+      showGlobalMessage(error?.data?.mensaje || "No se pudo cancelar el partido.", "error");
+      cancelBtn.disabled = false;
+    }
+  });
+};
+
 const setupProfileForm = () => {
   dom.profileForm?.addEventListener("submit", saveProfileExtras);
   dom.deleteAccountButton?.addEventListener("click", deleteMyAccount);
@@ -4445,6 +4494,7 @@ const initApp = () => {
   setupTeamsFilters();
   setupTeamModals();
   setupProfileForm();
+  setupCardActions();
   setupPhoneVerification();
   setupCreateMatchForm();
   setupNotificationPreference();

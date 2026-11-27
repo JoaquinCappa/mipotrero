@@ -548,7 +548,71 @@ const listPitchOptions = (_req, res) => {
   return res.status(200).json({ pitches: PITCHES });
 };
 
+/**
+ * El capitan organizador cancela su partido. Avisa al rival y a los jugadores individuales
+ * y rechaza las solicitudes individuales pendientes.
+ */
+const cancelMatch = async (req, res) => {
+  const uid = req.user.uid;
+  const matchId = String(req.body?.matchId || '').trim();
+  if (!matchId) {
+    return res.status(400).json({ mensaje: 'matchId es requerido.' });
+  }
+
+  const matchRef = db.collection('matches').doc(matchId);
+  let matchData = null;
+
+  try {
+    await db.runTransaction(async (transaction) => {
+      const matchDoc = await transaction.get(matchRef);
+      if (!matchDoc.exists) throw new HttpError(404, 'Partido no encontrado.');
+      matchData = matchDoc.data();
+      if (matchData.teamA?.captainId !== uid) {
+        throw new HttpError(403, 'Solo el capitan organizador puede cancelar el partido.');
+      }
+      if (matchData.status === 'cancelled') throw new HttpError(400, 'El partido ya estaba cancelado.');
+      if (matchData.status === 'completed') throw new HttpError(400, 'El partido ya se jugo.');
+      transaction.update(matchRef, {
+        status: 'cancelled',
+        cancelledAt: FieldValue.serverTimestamp(),
+        cancelledBy: uid,
+      });
+    });
+
+    const pending = await db.collection('individualRequests')
+      .where('matchId', '==', matchId)
+      .where('status', '==', 'pending')
+      .get();
+    if (!pending.empty) {
+      const batch = db.batch();
+      pending.docs.forEach((d) => batch.update(d.ref, {
+        status: 'rejected',
+        resolvedAt: FieldValue.serverTimestamp(),
+        resolvedBy: uid,
+        rejectReason: 'cancelled',
+      }));
+      await batch.commit();
+    }
+
+    const notify = new Set([
+      matchData.teamB?.captainId,
+      ...(matchData.individualPlayers || []).map((p) => p.userId),
+      ...pending.docs.map((d) => d.data().requesterId),
+    ].filter((id) => id && id !== uid));
+    await Promise.all([...notify].map((id) => sendPushToUser(id, {
+      title: 'Partido cancelado',
+      body: `${matchData.teamA?.name || 'El organizador'} cancelo el partido de ${matchData.modality || 'futbol'}.`,
+      data: { type: 'matchCancelled', matchId },
+    })));
+
+    return res.status(200).json({ mensaje: 'Partido cancelado. Avisamos a los jugadores.' });
+  } catch (error) {
+    return sendError(res, error, 'No se pudo cancelar el partido.');
+  }
+};
+
 module.exports = {
+  cancelMatch,
   createMatch,
   getMatches,
   joinMatch,

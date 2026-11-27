@@ -1,5 +1,6 @@
 const express = require('express');
 const {
+  leaveTeam,
   listTeams,
   createTeam,
   searchPlayers,
@@ -21,5 +22,6 @@ router.post('/invite/respond', checkAuth, respondToInvitation);
 router.get('/invites/pending', checkAuth, getPendingInvites);
 router.post('/join-request', checkAuth, requestToJoinTeam);
 router.post('/join-request/respond', checkAuth, respondJoinRequest);
+router.post('/leave', checkAuth, leaveTeam);
 
 module.exports = router;

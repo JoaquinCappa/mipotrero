@@ -593,7 +593,60 @@ const getPendingInvites = async (req, res) => {
   }
 };
 
+/**
+ * El usuario sale de un equipo. Si era el capitan, el equipo pasa al siguiente integrante;
+ * si era el unico integrante, el equipo se borra.
+ */
+const leaveTeam = async (req, res) => {
+  const uid = req.user.uid;
+  const teamId = String(req.body?.teamId || '').trim();
+  if (!teamId) {
+    return res.status(400).json({ mensaje: 'teamId es requerido.' });
+  }
+
+  const teamRef = db.collection('teams').doc(teamId);
+  const userRef = db.collection('users').doc(uid);
+  let result = 'left';
+
+  try {
+    await db.runTransaction(async (transaction) => {
+      const [teamDoc, userDoc] = await Promise.all([transaction.get(teamRef), transaction.get(userRef)]);
+      if (!teamDoc.exists) throw new HttpError(404, 'Equipo no encontrado.');
+      const team = teamDoc.data();
+      const members = Array.isArray(team.members) ? team.members : [];
+      if (!members.includes(uid)) throw new HttpError(400, 'No formas parte de este equipo.');
+
+      const others = members.filter((m) => m !== uid);
+      if (others.length === 0) {
+        transaction.delete(teamRef);
+        result = 'deleted';
+      } else {
+        const displayName = userDoc.exists ? userDoc.data()?.nombre : null;
+        const update = { members: FieldValue.arrayRemove(uid) };
+        // shortcut: memberNames guarda nombres; con nombres repetidos se quita uno solo de la lista visible.
+        if (displayName) update.memberNames = FieldValue.arrayRemove(displayName);
+        if (team.ownerId === uid) {
+          update.ownerId = others[0];
+          result = 'transferred';
+        }
+        transaction.update(teamRef, update);
+      }
+      transaction.set(userRef, { teams: FieldValue.arrayRemove(teamId) }, { merge: true });
+    });
+
+    const mensajes = {
+      left: 'Saliste del equipo.',
+      transferred: 'Saliste del equipo. La capitanía pasó a otro integrante.',
+      deleted: 'Saliste del equipo. Como no quedaban integrantes, el equipo se eliminó.',
+    };
+    return res.status(200).json({ mensaje: mensajes[result], resultado: result });
+  } catch (error) {
+    return sendError(res, error, 'No se pudo salir del equipo.');
+  }
+};
+
 module.exports = {
+  leaveTeam,
   listTeams,
   createTeam,
   searchPlayers,
