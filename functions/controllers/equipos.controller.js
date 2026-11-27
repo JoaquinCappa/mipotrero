@@ -1,4 +1,5 @@
-const { db, admin } = require('../config/firebase');
+const { db, admin } = require('../config/firebase');
+const { FieldValue } = require('firebase-admin/firestore');
 const messaging = admin.messaging();
 
 class HttpError extends Error {
@@ -136,7 +137,7 @@ const createTeam = async (req, res) => {
         ownerId: uid,
         members: [uid],
         memberNames: [currentUserName],
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
         description,
         jerseyColor,
         jerseyColorText,
@@ -144,7 +145,7 @@ const createTeam = async (req, res) => {
       });
 
       transaction.update(userRef, {
-        teams: admin.firestore.FieldValue.arrayUnion(teamRef.id)
+        teams: FieldValue.arrayUnion(teamRef.id)
       });
     });
 
@@ -309,7 +310,7 @@ const invitePlayer = async (req, res) => {
       inviterName: resolveDisplayName(inviterData, 'Capitán'),
       status: 'pending',
       type: 'team',
-      createdAt: admin.firestore.FieldValue.serverTimestamp()
+      createdAt: FieldValue.serverTimestamp()
     });
 
     return res.status(200).json({
@@ -365,7 +366,7 @@ const requestToJoinTeam = async (req, res) => {
       const createdAtValue =
         existingSnap.exists && existingData?.createdAt
           ? existingData.createdAt
-          : admin.firestore.FieldValue.serverTimestamp();
+          : FieldValue.serverTimestamp();
 
       transaction.set(
         requestRef,
@@ -379,7 +380,7 @@ const requestToJoinTeam = async (req, res) => {
           status: 'pending',
           jerseyColor: teamData.jerseyColor || null,
           createdAt: createdAtValue,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
         },
         { merge: true }
       );
@@ -451,8 +452,8 @@ const respondJoinRequest = async (req, res) => {
         const members = Array.isArray(teamData.members) ? teamData.members : [];
         if (!members.includes(requestData.userId)) {
           transaction.update(teamRef, {
-            members: admin.firestore.FieldValue.arrayUnion(requestData.userId),
-            memberNames: admin.firestore.FieldValue.arrayUnion(
+            members: FieldValue.arrayUnion(requestData.userId),
+            memberNames: FieldValue.arrayUnion(
               requestData.userName || 'Jugador'
             ),
           });
@@ -462,7 +463,7 @@ const respondJoinRequest = async (req, res) => {
         transaction.set(
           userRef,
           {
-            teams: admin.firestore.FieldValue.arrayUnion(requestData.teamId),
+            teams: FieldValue.arrayUnion(requestData.teamId),
           },
           { merge: true }
         );
@@ -470,7 +471,7 @@ const respondJoinRequest = async (req, res) => {
 
       transaction.update(requestRef, {
         status: action,
-        resolvedAt: admin.firestore.FieldValue.serverTimestamp(),
+        resolvedAt: FieldValue.serverTimestamp(),
         resolvedBy: uid,
       });
     });
@@ -537,22 +538,22 @@ const respondToInvitation = async (req, res) => {
         const displayName = resolveDisplayName(userData);
 
         transaction.update(teamRef, {
-          members: admin.firestore.FieldValue.arrayUnion(uid),
-          memberNames: admin.firestore.FieldValue.arrayUnion(displayName)
+          members: FieldValue.arrayUnion(uid),
+          memberNames: FieldValue.arrayUnion(displayName)
         });
 
         transaction.set(userRef, {
-          teams: admin.firestore.FieldValue.arrayUnion(inviteData.teamId)
+          teams: FieldValue.arrayUnion(inviteData.teamId)
         }, { merge: true });
 
         transaction.update(inviteRef, {
           status: 'accepted',
-          resolvedAt: admin.firestore.FieldValue.serverTimestamp()
+          resolvedAt: FieldValue.serverTimestamp()
         });
       } else {
         transaction.update(inviteRef, {
           status: 'rejected',
-          resolvedAt: admin.firestore.FieldValue.serverTimestamp()
+          resolvedAt: FieldValue.serverTimestamp()
         });
       }
     });

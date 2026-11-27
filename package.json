@@ -1,4 +1,10 @@
 {
+  "private": true,
+  "scripts": {
+    "dev": "firebase emulators:start --project demo-mipotrero",
+    "seed": "node functions/scripts/seed_local.js",
+    "test": "firebase emulators:exec --only firestore,storage --project demo-mipotrero \"node tests/security/firestore.rules.test.js && node tests/security/storage.rules.test.js\""
+  },
   "dependencies": {
     "cookie-parser": "^1.4.7",
     "exceljs": "^4.4.0"

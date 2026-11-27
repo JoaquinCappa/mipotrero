@@ -5,6 +5,7 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   sendPasswordResetEmail,
+  connectAuthEmulator,
   onAuthStateChanged,
   signOut,
   RecaptchaVerifier,
@@ -19,13 +20,15 @@ import {
   deleteDoc,
   query,
   where,
-  onSnapshot
+  onSnapshot,
+  connectFirestoreEmulator
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import {
   getStorage,
   ref as storageRef,
   uploadBytes,
-  getDownloadURL
+  getDownloadURL,
+  connectStorageEmulator
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
 import {
   getMessaging,
@@ -122,10 +125,6 @@ const isBackendApiBlocked = () => {
   if (typeof window.__api_blocked !== "undefined" && window.__api_blocked) {
     return true;
   }
-  const currentEnv = typeof window.__current_env !== "undefined" ? window.__current_env : "";
-  if (currentEnv === "staging" && (!window.__api_base || window.__api_base.includes("placeholder"))) {
-    return true;
-  }
   return false;
 };
 
@@ -144,7 +143,7 @@ const getEffectiveApiBase = () => {
 
 const composeApiUrl = (path = "") => {
   if (isBackendApiBlocked()) {
-    const reason = window.__api_blocked_reason || "El servicio backend de la API en Staging no está disponible aún. Operación bloqueada.";
+    const reason = window.__api_blocked_reason || "El servicio backend de la API no está disponible. Operación bloqueada.";
     throw new Error(`[SERVICIO NO DISPONIBLE] ${reason}`);
   }
   const baseUrl = getEffectiveApiBase();
@@ -543,32 +542,9 @@ const normalizeAgeValue = (value) => {
   return rounded;
 };
 
-const logoutServerSession = async () => {
-  try {
-    await fetch(composeApiUrl("/auth/sessionLogout"), { method: "POST", credentials: "include" });
-  } catch (error) {
-    console.warn("No se pudo limpiar la sesion del servidor:", error);
-  }
-};
-
-const syncServerSession = async () => {
-  if (!auth?.currentUser) return;
-  try {
-    const idToken = await auth.currentUser.getIdToken(true);
-    await fetch(composeApiUrl("/auth/sessionLogin"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ idToken })
-    });
-  } catch (error) {
-    console.warn("No se pudo sincronizar la sesion:", error);
-  }
-};
-
 const callApiWithRetry = async (path, options = {}, attempt = 1) => {
   if (isBackendApiBlocked()) {
-    const reason = window.__api_blocked_reason || "El servicio backend en Staging aún no está disponible.";
+    const reason = window.__api_blocked_reason || "El servicio backend no está disponible.";
     if (typeof showToast === "function") {
       showToast(reason, "error");
     }
@@ -604,7 +580,6 @@ const callApiWithRetry = async (path, options = {}, attempt = 1) => {
   const response = await fetch(composeApiUrl(path), {
     method,
     headers: requestHeaders,
-    credentials: "include",
     signal,
     body: body === undefined ? undefined : JSON.stringify(body)
   });
@@ -642,17 +617,17 @@ const initFirebase = () => {
     console.error(errorMsg);
     throw new Error(errorMsg);
   }
-  // Mismos proyectos de staging que acepta config/env.config.js.
-  if (currentEnv === "staging" && !["mi-potrero-partidos", "mi-potrero-staging"].includes(firebaseConfig.projectId)) {
-    const errorMsg = `[SEGURIDAD BLOQUEANTE] Entorno staging debe apuntar a "mi-potrero-partidos". Se detectó: "${firebaseConfig.projectId}".`;
-    console.error(errorMsg);
-    throw new Error(errorMsg);
-  }
 
   app = initializeApp(firebaseConfig);
   auth = getAuth(app);
   db = getFirestore(app);
   storage = getStorage(app);
+  if (window.__use_emulators === true) {
+    // npm run dev: todo queda en esta PC (los SMS y mails aparecen en http://127.0.0.1:4000).
+    connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+    connectFirestoreEmulator(db, "127.0.0.1", 8080);
+    connectStorageEmulator(storage, "127.0.0.1", 9199);
+  }
   try {
     const vapidKey =
       typeof window.__fcm_vapid_key === "string" && window.__fcm_vapid_key.trim()
@@ -3731,7 +3706,6 @@ const setupAuthForms = () => {
   dom.logoutButton?.addEventListener("click", async () => {
     try {
       await signOut(auth);
-      await logoutServerSession();
     } catch (error) {
       console.error("Error al cerrar sesion:", error);
     }
@@ -3783,6 +3757,8 @@ const navigateTo = (target, options = {}) => {
   if (!options.keepMenuOpen && typeof closeMobileMenu === "function") {
     closeMobileMenu();
   }
+  // Al cambiar de seccion empezar arriba (antes quedaba el scroll de la seccion anterior).
+  window.scrollTo({ top: 0 });
 };
 
 window.navigateTo = navigateTo;
@@ -4238,7 +4214,6 @@ const deleteMyAccount = async () => {
   try {
     await callApiWithRetry("/auth/account", { method: "DELETE", body: { confirm: "ELIMINAR" } });
     await signOut(auth).catch(() => {});
-    await logoutServerSession();
     showGlobalMessage("Tu cuenta fue eliminada. ¡Gracias por jugar con Mi Potrero!", "exito");
   } catch (error) {
     console.error("Error al eliminar cuenta:", error);
@@ -4435,7 +4410,6 @@ const setupAuthObserver = () => {
       updateProfileCard({ nombre: currentUserName, photoUrl: currentUserPhotoUrl });
       updatePhoneDisplay();
       toggleAppView(true);
-      await syncServerSession();
       await refreshProfile();
       hasLoadedInitialData = false;
       await loadAllData(true);
@@ -4449,7 +4423,6 @@ const setupAuthObserver = () => {
       userTeamsCache = [];
       hasLoadedInitialData = false;
       await setAdminFromUser(null);
-      await logoutServerSession();
       toggleAppView(false);
       navigateTo("explorar-section", { skipHashUpdate: true });
       if (dom.teamsDirectory) {

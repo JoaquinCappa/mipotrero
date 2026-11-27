@@ -82,3 +82,6 @@ scratch/
 *.bak
 temp_*.txt
 *.xlsx
+
+# Logs de los emuladores
+*-debug.log

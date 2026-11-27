@@ -1,7 +1,6 @@
 {
   "projects": {
     "default": "mi-potrero-82",
-    "production": "mi-potrero-82",
-    "staging": "mi-potrero-partidos"
+    "production": "mi-potrero-82"
   }
 }

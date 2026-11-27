@@ -6,7 +6,7 @@
  * 1. Producción solo puede activarse en dominios oficiales explícitos.
  * 2. Jamás se permite fallback a producción ante hosts desconocidos o IPs locales.
  * 3. Las variables del navegador (?env=production) no pueden habilitar producción en hosts no autorizados.
- * 4. Staging mantiene la API bloqueada hasta que exista un despliegue verificado.
+ * 4. En localhost la app usa los emuladores de Firebase (proyecto demo-mipotrero): nunca datos reales.
  */
 (function (global) {
   'use strict';
@@ -17,14 +17,6 @@
     'mi-potrero-82.firebaseapp.com',
     'mipotrero.com.ar',
     'www.mipotrero.com.ar'
-  ]);
-
-  const STAGING_HOSTNAMES = new Set([
-    'mi-potrero-partidos.web.app',
-    'mi-potrero-partidos.firebaseapp.com',
-    'mi-potrero-staging.web.app',
-    'mi-potrero-staging.firebaseapp.com',
-    'staging.mipotrero.com.ar'
   ]);
 
   const LOCAL_DEV_HOSTNAMES = new Set([
@@ -39,39 +31,21 @@
   const ENVIRONMENTS = {
     development: {
       name: 'development',
-      projectId: 'mi-potrero-partidos',
-      apiBase: 'http://localhost:5001/mi-potrero-partidos/us-central1/api/api/v1',
+      // Emuladores locales (npm run dev). Proyecto "demo-": Firebase nunca lo conecta a servicios reales.
+      projectId: 'demo-mipotrero',
+      apiBase: 'http://127.0.0.1:5001/demo-mipotrero/us-central1/api/api/v1',
       apiBlocked: false,
+      useEmulators: true,
       firebaseConfig: {
-        apiKey: 'AIzaSyBRo2ZoKk-XbgPkNl1BOtRcGhSB4JEuocM',
-        authDomain: 'mi-potrero-partidos.firebaseapp.com',
-        projectId: 'mi-potrero-partidos',
-        storageBucket: 'mi-potrero-partidos.firebasestorage.app',
-        messagingSenderId: '555922222113',
-        appId: '1:555922222113:web:dd2f79d5e20f0d96cac760'
+        apiKey: 'demo-api-key',
+        authDomain: 'demo-mipotrero.firebaseapp.com',
+        projectId: 'demo-mipotrero',
+        storageBucket: 'demo-mipotrero.appspot.com',
+        messagingSenderId: '0',
+        appId: '1:0:web:demo'
       },
-      adminEmails: ['mipotrerooficial+dev@gmail.com'],
+      adminEmails: [],
       fcmVapidKey: '',
-      // Site key de reCAPTCHA v3 registrada en Firebase App Check (vacio = App Check apagado).
-      appCheckSiteKey: '',
-      isProduction: false
-    },
-    staging: {
-      name: 'staging',
-      projectId: 'mi-potrero-partidos',
-      apiBase: 'https://us-central1-mi-potrero-partidos.cloudfunctions.net/api/api/v1',
-      apiBlocked: false,
-      firebaseConfig: {
-        apiKey: 'AIzaSyBRo2ZoKk-XbgPkNl1BOtRcGhSB4JEuocM',
-        authDomain: 'mi-potrero-partidos.firebaseapp.com',
-        projectId: 'mi-potrero-partidos',
-        storageBucket: 'mi-potrero-partidos.firebasestorage.app',
-        messagingSenderId: '555922222113',
-        appId: '1:555922222113:web:dd2f79d5e20f0d96cac760'
-      },
-      adminEmails: ['mipotrerooficial+staging@gmail.com'],
-      fcmVapidKey: '',
-      // Site key de reCAPTCHA v3 registrada en Firebase App Check (vacio = App Check apagado).
       appCheckSiteKey: '',
       isProduction: false
     },
@@ -164,29 +138,15 @@
       return 'production';
     }
 
-    // CASO B: Dominio oficial de Staging
-    if (STAGING_HOSTNAMES.has(host)) {
-      return 'staging';
-    }
-
     // CASO C: Desarrollo Local (localhost / 127.0.0.1)
     if (LOCAL_DEV_HOSTNAMES.has(host)) {
-      // En localhost permitimos explícitamente simular staging para QA previo
-      if (requestedEnv === 'staging') {
-        return 'staging';
-      }
       return 'development';
     }
 
     // CASO D: IP de red local (ej. 192.168.x.x, 10.x.x.x) para pruebas móviles
     if (PRIVATE_IP_REGEX.test(host)) {
-      // Solo se permite si el tester solicita explícitamente el entorno Staging
-      if (requestedEnv === 'staging') {
-        console.warn(`[Mi Potrero Security] Acceso LAN IP (${host}) concedido para pruebas controladas en STAGING.`);
-        return 'staging';
-      }
-      // Sin bandera explícita, se bloquea por defecto (NUNCA va a producción)
-      const msg = `Acceso desde IP privada (${host}) bloqueado por defecto. Para pruebas móviles en Staging agregue '?env=staging'.`;
+      // Bloqueado (NUNCA va a producción). Para ver la app como celular usá localhost con la vista móvil del navegador.
+      const msg = `Acceso desde IP privada (${host}) bloqueado. Usá http://localhost:5000 en esta PC.`;
       renderUnauthorizedUI(host, msg);
       throw new Error(`[SEGURIDAD FAIL-CLOSED] ${msg}`);
     }
@@ -225,18 +185,13 @@
     throw new Error(`[SEGURIDAD BLOQUEANTE] ${fatalMsg}`);
   }
 
-  if (activeEnvName === 'staging' && activeConfig.firebaseConfig.projectId !== 'mi-potrero-partidos' && activeConfig.firebaseConfig.projectId !== 'mi-potrero-staging') {
-    const fatalMsg = `Staging debe apuntar exclusivamente a 'mi-potrero-partidos'. Asignado: '${activeConfig.firebaseConfig.projectId}'.`;
-    renderUnauthorizedUI(global.location?.hostname, fatalMsg);
-    throw new Error(`[SEGURIDAD BLOQUEANTE] ${fatalMsg}`);
-  }
-
   // 5. INYECCIÓN SEGURA EN EL ENTORNO GLOBAL
   global.__current_env = activeEnvName;
   global.__firebase_config = JSON.stringify(activeConfig.firebaseConfig);
   global.__app_id = activeConfig.projectId;
   global.__api_base = activeConfig.apiBase;
   global.__api_blocked = activeConfig.apiBlocked;
+  global.__use_emulators = Boolean(activeConfig.useEmulators);
   global.__api_blocked_reason = activeConfig.apiBlockedReason || '';
   global.__fcm_vapid_key = activeConfig.fcmVapidKey;
   global.__app_check_site_key = activeConfig.appCheckSiteKey || '';

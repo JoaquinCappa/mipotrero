@@ -1,4 +1,5 @@
-const { db, admin } = require('../config/firebase');
+const { db, admin } = require('../config/firebase');
+const { FieldValue, Timestamp } = require('firebase-admin/firestore');
 const messaging = admin.messaging();
 const { PITCHES, getPitchById } = require('../data/pitches');
 
@@ -181,7 +182,7 @@ const createMatch = async (req, res) => {
         playerCount: teamAPlayerCount,
       },
       teamB: null,
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
     });
 
     return res
@@ -388,7 +389,7 @@ const requestIndividualJoin = async (req, res) => {
       locationName: matchData.location?.name || null,
       teamAName: matchData.teamA?.name || null,
       captainId: matchData.teamA?.captainId || null,
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
     };
 
     await db.collection('individualRequests').add(requestPayload);
@@ -455,7 +456,7 @@ const respondIndividualJoin = async (req, res) => {
 
       const updates = {
         status: action,
-        resolvedAt: admin.firestore.FieldValue.serverTimestamp(),
+        resolvedAt: FieldValue.serverTimestamp(),
         resolvedBy: uid,
       };
       transaction.update(requestRef, updates);
@@ -479,10 +480,10 @@ const respondIndividualJoin = async (req, res) => {
           userId: requestData.requesterId,
           name: requestData.requesterName,
           age: typeof requestData.requesterAge === 'number' ? requestData.requesterAge : null,
-          joinedAt: admin.firestore.Timestamp.now(),
+          joinedAt: Timestamp.now(),
         };
         transaction.update(matchRef, {
-          individualPlayers: admin.firestore.FieldValue.arrayUnion(playerRecord),
+          individualPlayers: FieldValue.arrayUnion(playerRecord),
           confirmedPlayers: nextConfirmedPlayers,
           maxPlayers: maxPlayers || null,
           status: maxPlayers && nextConfirmedPlayers >= maxPlayers ? 'full' : 'open',

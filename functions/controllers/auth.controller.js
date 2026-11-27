@@ -1,4 +1,5 @@
 const { admin, auth, db } = require('../config/firebase');
+const { FieldValue } = require('firebase-admin/firestore');
 const { COLLECTIONS, setDocument, getDocument, findDocuments } = require('../services/firestore.service');
 
 const normalizePhoneInput = (value = '') => {
@@ -127,7 +128,7 @@ const registerUser = async (req, res) => {
     });
 
     const uid = userRecord.uid;
-    const timestamp = admin.firestore.FieldValue.serverTimestamp();
+    const timestamp = FieldValue.serverTimestamp();
 
     const profileData = {
       email,
@@ -198,46 +199,6 @@ const getProfile = async (req, res) => {
 };
 
 /**
- * Creates a secure Firebase session cookie (__session) from an ID token.
- */
-const sessionLogin = async (req, res) => {
-  const { idToken, expiresInDays = 5 } = req.body || {};
-  if (!idToken) {
-    return res.status(400).json({ mensaje: 'Falta idToken.' });
-  }
-
-  try {
-    const expiresIn = Math.min(Math.max(1, Number(expiresInDays)), 14) * 24 * 60 * 60 * 1000;
-    const sessionCookie = await admin.auth().createSessionCookie(idToken, { expiresIn });
-
-    res.cookie('__session', sessionCookie, {
-      maxAge: expiresIn,
-      httpOnly: true,
-      secure: true,
-      sameSite: 'none',
-      path: '/',
-    });
-
-    return res.status(200).json({ mensaje: 'Sesion creada.' });
-  } catch (error) {
-    console.error('Error en sessionLogin:', error.message);
-    return res.status(401).json({ mensaje: 'No se pudo crear la sesion.' });
-  }
-};
-
-/**
- * Clears the Firebase session cookie.
- */
-const sessionLogout = async (req, res) => {
-  try {
-    res.clearCookie('__session', { path: '/', sameSite: 'none', secure: true });
-    return res.status(200).json({ mensaje: 'Sesion cerrada.' });
-  } catch (error) {
-    return res.status(500).json({ mensaje: 'Error al cerrar sesion.' });
-  }
-};
-
-/**
  * Vincula un numero de telefono verificado al perfil del usuario.
  * Enforce uniqueness across usuarios collection.
  */
@@ -270,8 +231,8 @@ const linkPhoneNumber = async (req, res) => {
     await syncUserPhoneData(uid, {
       phoneNumber: normalizedPhone,
       phoneVerified: true,
-      pendingPhoneNumber: admin.firestore.FieldValue.delete(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      pendingPhoneNumber: FieldValue.delete(),
+      updatedAt: FieldValue.serverTimestamp(),
     });
 
     return res.status(200).json({ mensaje: 'Telefono actualizado.' });
@@ -304,7 +265,7 @@ const startPhoneVerification = async (req, res) => {
     await syncUserPhoneData(uid, {
       pendingPhoneNumber: normalizedPhone,
       phoneVerified: false,
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
     });
 
     return res.status(200).json({ mensaje: 'Telefono pendiente actualizado.' });
@@ -411,12 +372,12 @@ const savePushToken = async (req, res) => {
   try {
     await Promise.all([
       db.collection(COLLECTIONS.USERS).doc(uid).set({
-        pushTokens: admin.firestore.FieldValue.arrayUnion(token),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        pushTokens: FieldValue.arrayUnion(token),
+        updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true }),
       setDocument(COLLECTIONS.USUARIOS, uid, {
-        pushTokens: admin.firestore.FieldValue.arrayUnion(token),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        pushTokens: FieldValue.arrayUnion(token),
+        updatedAt: FieldValue.serverTimestamp(),
       }),
     ]);
     return res.status(200).json({ mensaje: 'Token registrado.' });
@@ -451,10 +412,10 @@ const deleteAccount = async (req, res) => {
         continue;
       }
       const update = {
-        members: admin.firestore.FieldValue.arrayRemove(uid),
+        members: FieldValue.arrayRemove(uid),
       };
       // shortcut: memberNames guarda nombres, no uids; si dos jugadores se llaman igual se quita uno solo de la lista visible.
-      if (displayName) update.memberNames = admin.firestore.FieldValue.arrayRemove(displayName);
+      if (displayName) update.memberNames = FieldValue.arrayRemove(displayName);
       if (team.ownerId === uid) {
         update.ownerId = others[0];
         keepShields = true;
@@ -496,8 +457,6 @@ const deleteAccount = async (req, res) => {
 module.exports = {
   registerUser,
   getProfile,
-  sessionLogin,
-  sessionLogout,
   linkPhoneNumber,
   validateProfileFields,
   checkPhoneAvailabilityPublic,

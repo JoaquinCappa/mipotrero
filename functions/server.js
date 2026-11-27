@@ -22,12 +22,6 @@ const buildAllowedOrigins = () => {
     'https://mi-potrero-82.firebaseapp.com',
     'https://mipotrero.com.ar',
     'https://www.mipotrero.com.ar',
-    // Staging
-    'https://mi-potrero-partidos.web.app',
-    'https://mi-potrero-partidos.firebaseapp.com',
-    'https://mi-potrero-staging.web.app',
-    'https://mi-potrero-staging.firebaseapp.com',
-    'https://staging.mipotrero.com.ar',
     // Desarrollo Local
     'http://localhost:5000',
     'http://localhost:5173',
@@ -60,7 +54,6 @@ const corsOptions = {
     console.warn(`CORS bloqueado para origen no permitido: ${origin}`);
     return callback(new Error('Origen no permitido por CORS'));
   },
-  credentials: true,
   methods: ['GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'],
   allowedHeaders: ['Authorization', 'Content-Type', 'X-Requested-With', 'X-Firebase-AppCheck'],
   maxAge: 3600,

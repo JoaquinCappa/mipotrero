@@ -1,5 +1,6 @@
 const crypto = require('crypto');
-const { admin, db } = require('../config/firebase');
+const { db } = require('../config/firebase');
+const { Timestamp } = require('firebase-admin/firestore');
 
 /**
  * Limita pedidos por IP con contadores en Firestore (coleccion rateLimits, sin acceso desde el cliente).
@@ -23,7 +24,7 @@ const rateLimit = ({ name, max, windowMs }) => async (req, res, next) => {
       tx.set(ref, {
         count,
         windowStart: fresh ? now : data.windowStart,
-        expireAt: admin.firestore.Timestamp.fromMillis((fresh ? now : data.windowStart) + windowMs),
+        expireAt: Timestamp.fromMillis((fresh ? now : data.windowStart) + windowMs),
       });
       return true;
     });

@@ -2,8 +2,6 @@ const express = require('express');
 const {
   registerUser,
   getProfile,
-  sessionLogin,
-  sessionLogout,
   linkPhoneNumber,
   validateProfileFields,
   checkPhoneAvailabilityPublic,
@@ -16,8 +14,6 @@ const rateLimit = require('../middleware/rateLimit.middleware');
 const router = express.Router();
 
 router.post('/register', rateLimit({ name: 'register', max: 5, windowMs: 60 * 60 * 1000 }), registerUser);
-router.post('/sessionLogin', sessionLogin);
-router.post('/sessionLogout', sessionLogout);
 router.post('/phone', checkAuth, linkPhoneNumber);
 router.post('/phone/pending', checkAuth, rateLimit({ name: 'phonePending', max: 10, windowMs: 60 * 60 * 1000 }), startPhoneVerification);
 router.post('/phone/check', rateLimit({ name: 'phoneCheck', max: 20, windowMs: 10 * 60 * 1000 }), checkPhoneAvailabilityPublic);

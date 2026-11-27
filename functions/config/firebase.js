@@ -75,13 +75,12 @@ function getEnvironmentInfo() {
         !isEmulator
     );
 
-    const appEnv = process.env.APP_ENV || (effectiveProjectId === 'mi-potrero-82' ? 'production' : (effectiveProjectId === 'mi-potrero-partidos' || effectiveProjectId === 'mi-potrero-staging' ? 'staging' : 'development'));
+    const appEnv = process.env.APP_ENV || (effectiveProjectId === 'mi-potrero-82' ? 'production' : 'development');
 
     return {
         env: appEnv,
         projectId: effectiveProjectId || (isEmulator ? 'emulator-local' : 'unknown'),
         isProduction: effectiveProjectId === 'mi-potrero-82',
-        isStaging: effectiveProjectId === 'mi-potrero-partidos' || effectiveProjectId === 'mi-potrero-staging',
         isEmulator,
         hasCredentialMismatch,
         effectiveProjectId
@@ -112,14 +111,14 @@ function assertNotProduction(actionName = 'Esta operación') {
 }
 
 /**
- * Valida que el entorno y proyecto de ejecución correspondan exactamente al esperado.
+ * Para scripts de prueba/seed: solo se permite contra los emuladores locales.
  */
-function validateEnvironmentSafety(expectedEnv = 'staging') {
+function validateEnvironmentSafety(actionName = 'Script de prueba') {
     const info = getEnvironmentInfo();
-    assertNotProduction(`Validación de entorno '${expectedEnv}'`);
+    assertNotProduction(actionName);
 
-    if (expectedEnv === 'staging' && info.projectId !== 'mi-potrero-partidos' && info.projectId !== 'mi-potrero-staging' && !info.isEmulator) {
-        throw new Error(`[SEGURIDAD FAIL-CLOSED] Se esperaba proyecto de staging ('mi-potrero-partidos') pero se detectó '${info.projectId}'.`);
+    if (!info.isEmulator) {
+        throw new Error(`[SEGURIDAD FAIL-CLOSED] ${actionName} solo puede correr contra los emuladores (npm run dev). Proyecto detectado: '${info.projectId}'.`);
     }
 }
 
