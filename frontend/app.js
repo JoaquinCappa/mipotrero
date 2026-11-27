@@ -1445,6 +1445,49 @@ const renderQuickMatchItem = (match, { publicView = false } = {}) => {
     </button>`;
 };
 
+// Link de WhatsApp para invitar amigos a un partido (el link abre ese partido en la app).
+const buildWhatsAppShareUrl = (match) => {
+  const dateInfo = formatMatchDateTimeDisplay(match.dateTime);
+  const time = dateInfo.formatted.split("·")[1]?.trim() || "";
+  const when = dateInfo.isToday ? `hoy ${time}` : dateInfo.isTomorrow ? `mañana ${time}` : dateInfo.formatted;
+  const place = match.location?.name || match.locationName || "cancha a coordinar";
+  const missing = buildMatchStatus(match).missing;
+  const price = Number(match.perPlayerCost || match.location?.price) || 0;
+  const lines = [
+    `⚽ ${match.modality || "Partido"} ${when} · ${place}`,
+    typeof missing === "number" && missing > 0 ? `Faltan ${missing} jugadores` : "",
+    price ? `${formatPesos(price)} por jugador` : "",
+    `Sumate acá: ${window.location.origin}/?partido=${encodeURIComponent(match.id)}`
+  ].filter(Boolean);
+  return `https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`;
+};
+
+const renderShareButton = (match) => `
+  <a class="btn-share-whatsapp" href="${escapeHtml(buildWhatsAppShareUrl(match))}" target="_blank" rel="noopener">
+    Compartir por WhatsApp
+  </a>`;
+
+// ?partido=ID: partido que alguien compartió; se abre apenas cargan los partidos.
+let sharedMatchId = (() => {
+  try {
+    return new URLSearchParams(window.location.search).get("partido");
+  } catch {
+    return null;
+  }
+})();
+
+const openSharedMatchIfAny = () => {
+  if (!sharedMatchId) return;
+  const id = sharedMatchId;
+  if (!cachedAvailableMatches.some((m) => m.id === id)) return;
+  sharedMatchId = null;
+  // Sacar ?partido= de la barra para que no se reabra al recargar.
+  try {
+    window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+  } catch {}
+  goToMatch(id);
+};
+
 // Lleva al partido elegido dentro de la lista completa y lo resalta.
 const goToMatch = (matchId) => {
   navigateTo("partidos");
@@ -1486,7 +1529,13 @@ const loadPublicMatches = async () => {
       list.innerHTML = '<p class="quick-matches-empty">Ahora no hay partidos abiertos. Creá tu cuenta y armá el primero.</p>';
       return;
     }
-    list.innerHTML = matches.slice(0, 4).map((m) => renderQuickMatchItem(m, { publicView: true })).join("");
+    const shown = matches.slice(0, 4);
+    const shared = sharedMatchId && matches.find((m) => m.id === sharedMatchId);
+    if (shared && !shown.includes(shared)) shown.unshift(shared);
+    list.innerHTML = shown.map((m) => renderQuickMatchItem(m, { publicView: true })).join("");
+    if (shared) {
+      list.querySelector(`.quick-match[data-match-id="${CSS.escape(shared.id)}"]`)?.classList.add("quick-match-shared");
+    }
     list.querySelectorAll(".quick-match").forEach((btn) => {
       btn.addEventListener("click", () => {
         dom.registerForm?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1836,6 +1885,7 @@ const renderAvailableMatchesList = async () => {
         <div class="match-join-options">
           ${hasTeams ? teamControls + individualControls : individualControls + teamHint}
         </div>
+        ${renderShareButton(match)}
       </div>`;
   }).join("");
 
@@ -1922,6 +1972,7 @@ const subscribeAvailableMatches = () => {
       // 3. Poblar canchas dinámicamente y renderizar tarjetas modernas
       updateCanchaFilterOptions(matches);
       await renderAvailableMatchesList();
+      openSharedMatchIfAny();
     },
     (error) => {
       console.error("Error al obtener partidos disponibles:", error);
@@ -2068,6 +2119,9 @@ const subscribeUserMatches = () => {
         <p>Equipo B: ${teamB}</p>
         ${renderIndividuals(match)}
         ${renderStatusBlock(status)}
+        ${
+          !status.isCancelled && !status.isCompleted && !status.isFull ? renderShareButton(match) : ""
+        }
         ${
           match.isCaptainA && !status.isCancelled && !status.isCompleted
             ? `<button type="button" class="btn-danger btn-danger-outline btn-cancel-match" data-match-id="${escapeHtml(match.id)}">Cancelar partido</button>`

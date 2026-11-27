@@ -5265,3 +5265,34 @@ button.quick-match:focus-visible {
 .match-card {
   scroll-margin-top: 80px;
 }
+
+/* Compartir por WhatsApp: llenar los cupos con amigos */
+.btn-share-whatsapp {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 0.75rem;
+  padding: 0.7rem 1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(37, 211, 102, 0.5);
+  color: #4ade80;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.btn-share-whatsapp::before {
+  content: "💬";
+}
+
+.btn-share-whatsapp:hover,
+.btn-share-whatsapp:focus-visible {
+  background: rgba(37, 211, 102, 0.12);
+}
+
+/* Partido que te compartieron (vista sin cuenta) */
+button.quick-match.quick-match-shared {
+  border-color: var(--brand-green) !important;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.35) !important;
+}
