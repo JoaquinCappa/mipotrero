@@ -4,6 +4,7 @@ import {
   signInWithEmailAndPassword,
   GoogleAuthProvider,
   signInWithPopup,
+  sendPasswordResetEmail,
   onAuthStateChanged,
   signOut,
   RecaptchaVerifier,
@@ -686,6 +687,7 @@ const cacheDom = () => {
   dom.loginPassword = byId("login-password");
   dom.showLoginLink = byId("show-login");
   dom.showRegisterLink = byId("show-register");
+  dom.forgotPasswordLink = byId("forgot-password");
   dom.googleButton = byId("google-signin");
   dom.logoutButton = byId("btn-logout");
   dom.sections = Array.from(document.querySelectorAll("section[id$='-section']"));
@@ -3669,6 +3671,28 @@ const setupAuthForms = () => {
     }
   });
 
+  dom.forgotPasswordLink?.addEventListener("click", async (event) => {
+    event.preventDefault();
+    const email = dom.loginEmail?.value?.trim();
+    if (!email) {
+      showGlobalMessage("Escribí tu email arriba y volvé a tocar \"¿Olvidaste tu contraseña?\".", "info");
+      dom.loginEmail?.focus();
+      return;
+    }
+    try {
+      auth.languageCode = "es";
+      await sendPasswordResetEmail(auth, email);
+    } catch (error) {
+      if (error?.code === "auth/invalid-email") {
+        showGlobalMessage("Ese email no es válido.", "error");
+        return;
+      }
+      if (error?.code !== "auth/user-not-found") console.warn("Reset de contraseña:", error);
+    }
+    // Mismo mensaje exista o no la cuenta, para no revelar qué emails están registrados.
+    showGlobalMessage("Si hay una cuenta con ese email, te mandamos un link para cambiar la contraseña. Revisá spam.", "exito");
+  });
+
   dom.showLoginLink?.addEventListener("click", (event) => {
     event.preventDefault();
     toggleHidden(dom.registerForm, true);
@@ -4342,18 +4366,26 @@ const setupNotificationPreference = () => {
 };
 
 const setupPrivacyBanner = () => {
-  const hasConsent = localStorage.getItem(PRIVACY_CONSENT_KEY) === "accepted";
-  if (!hasConsent) {
-    dom.privacyBanner?.classList.remove("hidden");
-  }
+  const readConsent = () => {
+    try { return localStorage.getItem(PRIVACY_CONSENT_KEY); } catch { return null; }
+  };
+  const saveConsent = (value) => {
+    try { localStorage.setItem(PRIVACY_CONSENT_KEY, value); } catch { /* modo privado: solo esta visita */ }
+  };
+  // body.privacy-open deja espacio abajo para que el banner no tape botones en celular.
+  const setOpen = (open) => {
+    dom.privacyBanner?.classList.toggle("hidden", !open);
+    document.body.classList.toggle("privacy-open", open);
+  };
+  setOpen(readConsent() !== "accepted");
   dom.acceptPrivacy?.addEventListener("click", () => {
-    localStorage.setItem(PRIVACY_CONSENT_KEY, "accepted");
-    dom.privacyBanner?.classList.add("hidden");
+    saveConsent("accepted");
+    setOpen(false);
     showGlobalMessage("Preferencias de privacidad guardadas.", "info");
   });
   dom.rejectPrivacy?.addEventListener("click", () => {
-    localStorage.setItem(PRIVACY_CONSENT_KEY, "later");
-    dom.privacyBanner?.classList.add("hidden");
+    saveConsent("later");
+    setOpen(false);
   });
 };
 
