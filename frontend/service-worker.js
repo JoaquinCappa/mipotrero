@@ -1,4 +1,4 @@
-const CACHE_VERSION = "2025-11-26-06";
+const CACHE_VERSION = "2026-11-27-02";
 const CACHE_NAME = `mi-potrero-static-${CACHE_VERSION}`;
 const ASSETS = [
   "./",
@@ -82,6 +82,25 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // REGLA DE SEGURIDAD ABSOLUTA:
+  // La configuración de entorno (env.config.js) JAMÁS debe servirse desde la caché ni almacenarse en caché.
+  // Debe obtenerse siempre en vivo por red (Network-Only). Si la red falla, NO devolver configuración antigua.
+  if (url.pathname.includes("env.config.js")) {
+    event.respondWith(
+      fetch(request, { cache: "no-store" }).catch(() => {
+        return new Response(
+          "/* [SEGURIDAD SW] Error de red: No se pudo obtener la configuración de entorno en vivo. */",
+          {
+            status: 503,
+            statusText: "Service Unavailable",
+            headers: { "Content-Type": "application/javascript" }
+          }
+        );
+      })
+    );
+    return;
+  }
+
   const networkFirst =
     request.mode === "navigate" ||
     url.pathname === "/" ||
@@ -91,7 +110,8 @@ self.addEventListener("fetch", (event) => {
 
   if (networkFirst) {
     event.respondWith(
-      fetch(request)
+      // cache: "no-cache" revalida con el servidor: tras publicar nunca queda el app.js viejo.
+      fetch(request, { cache: "no-cache" })
         .then((response) => {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));

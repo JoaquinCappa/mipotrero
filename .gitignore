@@ -74,3 +74,14 @@ service-account*.json
 
 # dataconnect generated files
 .dataconnect
+
+# Copias locales y datos exportados (pueden tener datos reales de usuarios)
+scratch/
+.backup*/
+**/.backup*/
+*.bak
+temp_*.txt
+*.xlsx
+
+# Logs de los emuladores
+*-debug.log

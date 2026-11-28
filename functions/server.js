@@ -1,6 +1,8 @@
 const express = require('express');
 const cors = require('cors');
 const apiRoutes = require('./routes/index');
+const { getEnvironmentInfo } = require('./config/firebase');
+const verifyAppCheck = require('./middleware/appCheck.middleware');
 
 const normalizeOrigin = (value) => {
   if (!value || typeof value !== 'string') return '';
@@ -15,12 +17,19 @@ const buildAllowedOrigins = () => {
     '';
 
   const defaults = [
+    // Producción
     'https://mi-potrero-82.web.app',
     'https://mi-potrero-82.firebaseapp.com',
-    'http://localhost:5000',
-    'http://localhost:5173',
     'https://mipotrero.com.ar',
     'https://www.mipotrero.com.ar',
+    // Pruebas (mi-potrero-pruebas)
+    'https://mi-potrero-pruebas.web.app',
+    'https://mi-potrero-pruebas.firebaseapp.com',
+    // Desarrollo Local
+    'http://localhost:5000',
+    'http://localhost:5173',
+    'http://127.0.0.1:5000',
+    'http://127.0.0.1:5173',
   ];
 
   const entries = fromEnv
@@ -48,21 +57,35 @@ const corsOptions = {
     console.warn(`CORS bloqueado para origen no permitido: ${origin}`);
     return callback(new Error('Origen no permitido por CORS'));
   },
-  credentials: true,
   methods: ['GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'],
-  allowedHeaders: ['Authorization', 'Content-Type', 'X-Requested-With'],
+  allowedHeaders: ['Authorization', 'Content-Type', 'X-Requested-With', 'X-Firebase-AppCheck'],
   maxAge: 3600,
 };
 
 const app = express();
+// Detras del proxy de Google: req.ip es la IP real del cliente (para el limitador).
+app.set('trust proxy', true);
 
 app.use(cors(corsOptions));
 app.use(express.json());
 
-app.use('/api/v1', apiRoutes);
+// Middleware informativo de entorno
+app.use((_req, res, next) => {
+  const envInfo = getEnvironmentInfo();
+  res.setHeader('X-Environment', envInfo.env);
+  res.setHeader('X-Firebase-Project', envInfo.projectId);
+  next();
+});
+
+app.use('/api/v1', verifyAppCheck, apiRoutes);
 
 app.get('/', (_req, res) => {
-  res.status(200).send('Bienvenido a la API de Mi Potrero (v1)');
+  const envInfo = getEnvironmentInfo();
+  res.status(200).json({
+    message: 'Bienvenido a la API de Mi Potrero (v1)',
+    environment: envInfo.env,
+    project: envInfo.projectId
+  });
 });
 
 module.exports = app;

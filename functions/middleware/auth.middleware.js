@@ -29,7 +29,7 @@ const checkAuth = async (req, res, next) => {
     console.error('Error al verificar credencial:', error.message);
     return res
       .status(401)
-      .json({ mensaje: 'Credencial invalida o expirada.', error: error.message });
+      .json({ mensaje: 'Credencial invalida o expirada.' });
   }
 };
 

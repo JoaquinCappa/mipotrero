@@ -14,11 +14,25 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
         'posicion',
         'descripcion',
+        'piernaHabil',
+        'nivel',
+        'zona',
+        'avatar',
         'edad',
         'age',
         'photoUrl',
         'updatedAt'
-      ]);
+      ]) && validProfileChoices();
+    }
+
+    // Valores permitidos para los campos del perfil que eligen con botones.
+    function validProfileChoices() {
+      let d = request.resource.data;
+      return (!('piernaHabil' in d) || d.piernaHabil == null || d.piernaHabil in ['Derecha', 'Izquierda', 'Ambas'])
+        && (!('nivel' in d) || d.nivel == null || d.nivel in ['Tranqui', 'Intermedio', 'Competitivo'])
+        && (!('zona' in d) || d.zona == null || d.zona in ['Capital', 'Godoy Cruz', 'Guaymallén', 'Las Heras', 'Luján de Cuyo', 'Maipú', 'Lavalle', 'San Martín', 'Rivadavia', 'Junín', 'Santa Rosa', 'La Paz', 'Tunuyán', 'Tupungato', 'San Carlos', 'San Rafael', 'General Alvear', 'Malargüe'])
+        && (!('avatar' in d) || d.avatar == null || d.avatar in ['leon', 'tigre', 'zorro', 'lobo', 'aguila', 'oso', 'panda', 'toro', 'tiburon', 'pulpo', 'pelota', 'guante'])
+        && (!('descripcion' in d) || d.descripcion == null || (d.descripcion is string && d.descripcion.size() <= 240));
     }
 
     function authEmail() {
@@ -30,7 +44,8 @@ service cloud.firestore {
     // Nueva colección de usuarios (utilizada por el frontend)
     match /users/{uid} {
       allow read: if isCurrentUser(uid);
-      allow create: if isCurrentUser(uid);
+      // El perfil solo lo crea el backend (/auth/register); evita escribir phoneVerified, teams, etc.
+      allow create: if false;
       allow update: if isCurrentUser(uid) && onlyOwnProfileFieldsChanged();
       allow delete: if false;
     }
@@ -38,7 +53,8 @@ service cloud.firestore {
     // Compatibilidad con la colección legacy "usuarios"
     match /usuarios/{uid} {
       allow read: if isCurrentUser(uid);
-      allow create: if isCurrentUser(uid);
+      // El perfil solo lo crea el backend (/auth/register); evita escribir phoneVerified, teams, etc.
+      allow create: if false;
       allow update: if isCurrentUser(uid) && onlyOwnProfileFieldsChanged();
       allow delete: if false;
     }
@@ -91,6 +107,12 @@ service cloud.firestore {
         request.auth.uid == resource.data.requesterId ||
         request.auth.uid == resource.data.captainId
       );
+    }
+
+    // Convocatorias a partidos: cada jugador ve solo las suyas; las escribe el backend.
+    match /matchConfirmations/{confirmationId} {
+      allow write: if false;
+      allow read: if isAuthenticated() && request.auth.uid == resource.data.userId;
     }
 
     match /teamJoinRequests/{requestId} {

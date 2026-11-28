@@ -1,4 +1,5 @@
 const { db, admin } = require('../config/firebase');
+const { FieldValue } = require('firebase-admin/firestore');
 const messaging = admin.messaging();
 
 class HttpError extends Error {
@@ -13,7 +14,7 @@ const sendError = (res, error, fallbackMessage) => {
     return res.status(error.status).json({ mensaje: error.message });
   }
   console.error(fallbackMessage, error);
-  return res.status(500).json({ mensaje: fallbackMessage, error: error.message });
+  return res.status(500).json({ mensaje: fallbackMessage });
 };
 
 const resolveDisplayName = (userData, fallback = 'Jugador') =>
@@ -118,7 +119,7 @@ const createTeam = async (req, res) => {
       .get();
 
     if (!existingByName.empty) {
-      throw new HttpError(409, 'El nombre del equipo ya estÃƒÂ¡ en uso.');
+      throw new HttpError(409, 'El nombre del equipo ya está en uso.');
     }
 
     await db.runTransaction(async (transaction) => {
@@ -128,7 +129,7 @@ const createTeam = async (req, res) => {
       }
 
       const userData = userDoc.data();
-      const currentUserName = resolveDisplayName(userData, 'CapitÃƒÂ¡n');
+      const currentUserName = resolveDisplayName(userData, 'Capitán');
 
       transaction.set(teamRef, {
         name: teamName,
@@ -136,7 +137,7 @@ const createTeam = async (req, res) => {
         ownerId: uid,
         members: [uid],
         memberNames: [currentUserName],
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
         description,
         jerseyColor,
         jerseyColorText,
@@ -144,7 +145,7 @@ const createTeam = async (req, res) => {
       });
 
       transaction.update(userRef, {
-        teams: admin.firestore.FieldValue.arrayUnion(teamRef.id)
+        teams: FieldValue.arrayUnion(teamRef.id)
       });
     });
 
@@ -185,6 +186,7 @@ const listTeams = async (req, res) => {
         shieldUrl: data.shieldUrl || null,
         membersCount: Array.isArray(data.members) ? data.members.length : 0,
         memberNames,
+        members: Array.isArray(data.members) ? data.members : [],
         ownerId: data.ownerId || null,
         ownerName: memberNames.length ? memberNames[0] : null,
         createdAt: data.createdAt || null,
@@ -196,7 +198,7 @@ const listTeams = async (req, res) => {
     console.error('Error al listar equipos:', error);
     return res
       .status(500)
-      .json({ mensaje: 'Error al obtener los equipos.', error: error.message });
+      .json({ mensaje: 'Error al obtener los equipos.' });
   }
 };
 
@@ -204,32 +206,80 @@ const searchPlayers = async (req, res) => {
   const queryText = String(req.query?.query || '').trim();
 
   if (queryText.length < 2) {
-    return res.status(400).json({ mensaje: 'La bÃƒÂºsqueda debe tener al menos 2 caracteres.' });
+    return res.status(400).json({ mensaje: 'La búsqueda debe tener al menos 2 caracteres.' });
   }
 
   try {
-    const snapshot = await db
+    // Sin distinguir may\u00fasculas (en el celular casi siempre se escribe en min\u00fascula).
+    // Tambi\u00e9n busca por "nombre" tal cual y con may\u00fascula inicial, para perfiles viejos sin nombreLower.
+    const lower = queryText.toLowerCase();
+    const capitalized = lower.charAt(0).toUpperCase() + lower.slice(1);
+    const prefixQuery = (field, value) => db
       .collection('users')
-      .orderBy('nombre')
-      .startAt(queryText)
-      .endAt(`${queryText}\uf8ff`)
+      .orderBy(field)
+      .startAt(value)
+      .endAt(`${value}\uf8ff`)
       .limit(20)
       .get();
+    const snapshots = await Promise.all([
+      prefixQuery('nombreLower', lower),
+      prefixQuery('nombre', queryText),
+      prefixQuery('nombre', capitalized),
+    ]);
+    const seen = new Set();
+    const docs = snapshots.flatMap((snap) => snap.docs).filter((doc) => {
+      if (seen.has(doc.id)) return false;
+      seen.add(doc.id);
+      return true;
+    }).slice(0, 20);
 
-    const players = snapshot.docs
+    const players = docs
       .filter((doc) => doc.id !== req.user.uid)
       .map((doc) => {
         const data = doc.data();
         return {
           uid: doc.id,
-          nombre: resolveDisplayName(data, 'Usuario'),
-          email: data.email,
+          // Sin email: no exponer datos personales en la busqueda.
+          nombre: data?.nombre || data?.displayName || 'Usuario',
         };
       });
 
     return res.status(200).json(players);
   } catch (error) {
     return sendError(res, error, 'Error al buscar jugadores.');
+  }
+};
+
+/**
+ * Perfil público de un jugador: lo que otros pueden ver (sin email ni teléfono).
+ */
+const getPublicProfile = async (req, res) => {
+  const targetUid = String(req.params?.uid || '').trim();
+  if (!targetUid || targetUid.length > 128) {
+    return res.status(400).json({ mensaje: 'Jugador inválido.' });
+  }
+  try {
+    const snap = await db.collection('users').doc(targetUid).get();
+    if (!snap.exists) throw new HttpError(404, 'No encontramos a ese jugador.');
+    const d = snap.data() || {};
+    const pick = (value, max = 60) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null);
+    const teamsSnap = await db.collection('teams').where('members', 'array-contains', targetUid).limit(10).get();
+    return res.status(200).json({
+      uid: targetUid,
+      nombre: pick(d.nombre, 40) || 'Jugador',
+      edad: typeof d.edad === 'number' ? d.edad : null,
+      posicion: pick(d.posicion),
+      piernaHabil: pick(d.piernaHabil, 20),
+      nivel: pick(d.nivel, 20),
+      zona: pick(d.zona, 40),
+      descripcion: pick(d.descripcion, 240),
+      photoUrl: pick(d.photoUrl, 600),
+      avatar: pick(d.avatar, 20),
+      phoneVerified: d.phoneVerified === true,
+      equipos: teamsSnap.docs.map((t) => t.data()?.name).filter(Boolean),
+    });
+  } catch (error) {
+    return sendError(res, error, 'No se pudo cargar el perfil.');
   }
 };
 
@@ -285,7 +335,7 @@ const invitePlayer = async (req, res) => {
     const invitedUserData = invitedUserDoc.data();
 
     if (teamData.ownerId !== uid) {
-      throw new HttpError(403, 'Solo el dueÃƒÂ±o del equipo puede invitar.');
+      throw new HttpError(403, 'Solo el dueño del equipo puede invitar.');
     }
 
     if (Array.isArray(teamData.members) && teamData.members.includes(invitedUserId)) {
@@ -296,7 +346,7 @@ const invitePlayer = async (req, res) => {
     const inviteRef = db.collection('invitations').doc(inviteId);
     const existingInvite = await inviteRef.get();
     if (existingInvite.exists && existingInvite.data()?.status === 'pending') {
-      throw new HttpError(409, 'Ya existe una invitaciÃƒÂ³n pendiente para este jugador.');
+      throw new HttpError(409, 'Ya existe una invitación pendiente para este jugador.');
     }
 
     await inviteRef.set({
@@ -304,18 +354,19 @@ const invitePlayer = async (req, res) => {
       teamName: teamData.name,
       toUserId: invitedUserId,
       fromUserId: uid,
-      invitedEmail: invitedUserData.email,
-      inviterName: resolveDisplayName(inviterData, 'CapitÃƒÂ¡n'),
+      // Solo si el capitan ya lo escribio: no revelar el email de quien eligio por nombre.
+      invitedEmail: playerEmail || null,
+      inviterName: resolveDisplayName(inviterData, 'Capitán'),
       status: 'pending',
       type: 'team',
-      createdAt: admin.firestore.FieldValue.serverTimestamp()
+      createdAt: FieldValue.serverTimestamp()
     });
 
     return res.status(200).json({
-      mensaje: `InvitaciÃƒÂ³n enviada a ${resolveDisplayName(invitedUserData)}.`
+      mensaje: `Invitación enviada a ${resolveDisplayName(invitedUserData)}.`
     });
   } catch (error) {
-    return sendError(res, error, 'Error al enviar la invitaciÃƒÂ³n.');
+    return sendError(res, error, 'Error al enviar la invitación.');
   }
 };
 
@@ -364,7 +415,7 @@ const requestToJoinTeam = async (req, res) => {
       const createdAtValue =
         existingSnap.exists && existingData?.createdAt
           ? existingData.createdAt
-          : admin.firestore.FieldValue.serverTimestamp();
+          : FieldValue.serverTimestamp();
 
       transaction.set(
         requestRef,
@@ -378,7 +429,7 @@ const requestToJoinTeam = async (req, res) => {
           status: 'pending',
           jerseyColor: teamData.jerseyColor || null,
           createdAt: createdAtValue,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
         },
         { merge: true }
       );
@@ -404,7 +455,7 @@ const requestToJoinTeam = async (req, res) => {
       .status(200)
       .json({ mensaje: 'Solicitud enviada. El capitán recibirá tu pedido.' });
   } catch (error) {
-    return sendError(res, error, 'No se pudo enviar la solicitud de uniÃƒÂ³n.');
+    return sendError(res, error, 'No se pudo enviar la solicitud de unión.');
   }
 };
 
@@ -450,8 +501,8 @@ const respondJoinRequest = async (req, res) => {
         const members = Array.isArray(teamData.members) ? teamData.members : [];
         if (!members.includes(requestData.userId)) {
           transaction.update(teamRef, {
-            members: admin.firestore.FieldValue.arrayUnion(requestData.userId),
-            memberNames: admin.firestore.FieldValue.arrayUnion(
+            members: FieldValue.arrayUnion(requestData.userId),
+            memberNames: FieldValue.arrayUnion(
               requestData.userName || 'Jugador'
             ),
           });
@@ -461,7 +512,7 @@ const respondJoinRequest = async (req, res) => {
         transaction.set(
           userRef,
           {
-            teams: admin.firestore.FieldValue.arrayUnion(requestData.teamId),
+            teams: FieldValue.arrayUnion(requestData.teamId),
           },
           { merge: true }
         );
@@ -469,7 +520,7 @@ const respondJoinRequest = async (req, res) => {
 
       transaction.update(requestRef, {
         status: action,
-        resolvedAt: admin.firestore.FieldValue.serverTimestamp(),
+        resolvedAt: FieldValue.serverTimestamp(),
         resolvedBy: uid,
       });
     });
@@ -481,7 +532,7 @@ const respondJoinRequest = async (req, res) => {
     try {
       await sendPushToUser(resolvedRequest?.userId, {
         title: `Tu solicitud a ${resolvedRequest?.teamName || 'un equipo'} fue ${action === 'accepted' ? 'aceptada' : 'rechazada'}` ,
-        body: 'IngresÃƒÂ¡ a Mi Potrero para ver el estado.',
+        body: 'Ingresá a Mi Potrero para ver el estado.',
         data: { type: 'teamJoin', teamId: resolvedRequest?.teamId || '' },
       });
     } catch (err) {
@@ -489,7 +540,7 @@ const respondJoinRequest = async (req, res) => {
     }
     return res.status(200).json({ mensaje });
   } catch (error) {
-    return sendError(res, error, 'No se pudo procesar la solicitud de uniÃƒÂ³n.');
+    return sendError(res, error, 'No se pudo procesar la solicitud de unión.');
   }
 };
 
@@ -501,7 +552,7 @@ const respondToInvitation = async (req, res) => {
   const reject = response === false || response === 'rejected' || response === 'reject';
 
   if (!inviteId || (!accept && !reject)) {
-    return res.status(400).json({ mensaje: 'inviteId y respuesta vÃƒÂ¡lida son requeridos.' });
+    return res.status(400).json({ mensaje: 'inviteId y respuesta válida son requeridos.' });
   }
 
   const inviteRef = db.collection('invitations').doc(inviteId);
@@ -511,16 +562,16 @@ const respondToInvitation = async (req, res) => {
     await db.runTransaction(async (transaction) => {
       const inviteDoc = await transaction.get(inviteRef);
       if (!inviteDoc.exists) {
-        throw new HttpError(404, 'InvitaciÃƒÂ³n no encontrada.');
+        throw new HttpError(404, 'Invitación no encontrada.');
       }
 
       const inviteData = inviteDoc.data();
       resolvedInvite = inviteData;
       if (inviteData.toUserId !== uid) {
-        throw new HttpError(403, 'No tienes permiso para responder esta invitaciÃƒÂ³n.');
+        throw new HttpError(403, 'No tienes permiso para responder esta invitación.');
       }
       if (inviteData.status !== 'pending') {
-        throw new HttpError(400, 'La invitaciÃƒÂ³n ya fue procesada.');
+        throw new HttpError(400, 'La invitación ya fue procesada.');
       }
 
       const teamRef = db.collection('teams').doc(inviteData.teamId);
@@ -536,41 +587,42 @@ const respondToInvitation = async (req, res) => {
         const displayName = resolveDisplayName(userData);
 
         transaction.update(teamRef, {
-          members: admin.firestore.FieldValue.arrayUnion(uid),
-          memberNames: admin.firestore.FieldValue.arrayUnion(displayName)
+          members: FieldValue.arrayUnion(uid),
+          memberNames: FieldValue.arrayUnion(displayName)
         });
 
         transaction.set(userRef, {
-          teams: admin.firestore.FieldValue.arrayUnion(inviteData.teamId)
+          teams: FieldValue.arrayUnion(inviteData.teamId)
         }, { merge: true });
 
         transaction.update(inviteRef, {
           status: 'accepted',
-          resolvedAt: admin.firestore.FieldValue.serverTimestamp()
+          resolvedAt: FieldValue.serverTimestamp()
         });
       } else {
         transaction.update(inviteRef, {
           status: 'rejected',
-          resolvedAt: admin.firestore.FieldValue.serverTimestamp()
+          resolvedAt: FieldValue.serverTimestamp()
         });
       }
     });
 
     const mensaje = accept
-      ? '?Invitaci?n aceptada! Ya eres miembro del equipo.'
-      : 'Invitaci?n rechazada.';
+      ? '¡Invitación aceptada! Ya eres miembro del equipo.'
+      : 'Invitación rechazada.';
     try {
-      await sendPushToUser(resolvedInvite?.toUserId, {
-        title: `Invitaci?n a ${resolvedInvite?.teamName || 'un equipo'} ${accept ? 'aceptada' : 'rechazada'}` ,
-        body: accept ? 'Ya formas parte del equipo.' : 'La invitaci?n fue rechazada.',
+      // Avisar al capitan que invito (no al jugador que acaba de responder).
+      await sendPushToUser(resolvedInvite?.fromUserId, {
+        title: `Invitación a ${resolvedInvite?.teamName || 'tu equipo'} ${accept ? 'aceptada' : 'rechazada'}`,
+        body: accept ? 'Un jugador se sumó a tu equipo.' : 'Un jugador rechazó tu invitación.',
         data: { type: 'teamInvite', teamId: resolvedInvite?.teamId || '' },
       });
     } catch (err) {
-      console.warn('No se pudo enviar push de invitaci?n:', err?.message);
+      console.warn('No se pudo enviar push de invitación:', err?.message);
     }
     return res.status(200).json({ mensaje });
   } catch (error) {
-    return sendError(res, error, 'Error al responder la invitaciÃƒÂ³n.');
+    return sendError(res, error, 'Error al responder la invitación.');
   }
 };
 
@@ -590,7 +642,61 @@ const getPendingInvites = async (req, res) => {
   }
 };
 
+/**
+ * El usuario sale de un equipo. Si era el capitan, el equipo pasa al siguiente integrante;
+ * si era el unico integrante, el equipo se borra.
+ */
+const leaveTeam = async (req, res) => {
+  const uid = req.user.uid;
+  const teamId = String(req.body?.teamId || '').trim();
+  if (!teamId) {
+    return res.status(400).json({ mensaje: 'teamId es requerido.' });
+  }
+
+  const teamRef = db.collection('teams').doc(teamId);
+  const userRef = db.collection('users').doc(uid);
+  let result = 'left';
+
+  try {
+    await db.runTransaction(async (transaction) => {
+      const [teamDoc, userDoc] = await Promise.all([transaction.get(teamRef), transaction.get(userRef)]);
+      if (!teamDoc.exists) throw new HttpError(404, 'Equipo no encontrado.');
+      const team = teamDoc.data();
+      const members = Array.isArray(team.members) ? team.members : [];
+      if (!members.includes(uid)) throw new HttpError(400, 'No formas parte de este equipo.');
+
+      const others = members.filter((m) => m !== uid);
+      if (others.length === 0) {
+        transaction.delete(teamRef);
+        result = 'deleted';
+      } else {
+        const displayName = userDoc.exists ? userDoc.data()?.nombre : null;
+        const update = { members: FieldValue.arrayRemove(uid) };
+        // shortcut: memberNames guarda nombres; con nombres repetidos se quita uno solo de la lista visible.
+        if (displayName) update.memberNames = FieldValue.arrayRemove(displayName);
+        if (team.ownerId === uid) {
+          update.ownerId = others[0];
+          result = 'transferred';
+        }
+        transaction.update(teamRef, update);
+      }
+      transaction.set(userRef, { teams: FieldValue.arrayRemove(teamId) }, { merge: true });
+    });
+
+    const mensajes = {
+      left: 'Saliste del equipo.',
+      transferred: 'Saliste del equipo. La capitanía pasó a otro integrante.',
+      deleted: 'Saliste del equipo. Como no quedaban integrantes, el equipo se eliminó.',
+    };
+    return res.status(200).json({ mensaje: mensajes[result], resultado: result });
+  } catch (error) {
+    return sendError(res, error, 'No se pudo salir del equipo.');
+  }
+};
+
 module.exports = {
+  getPublicProfile,
+  leaveTeam,
   listTeams,
   createTeam,
   searchPlayers,
