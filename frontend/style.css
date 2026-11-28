@@ -6529,3 +6529,18 @@ a.link-turnos.hidden {
   grid-template-columns: 1fr 120px;
   gap: 0.5rem;
 }
+
+/* Cobro online */
+.pay-slot {
+  margin-top: 0.6rem;
+}
+
+.pay-slot .btn-pay {
+  width: 100%;
+}
+
+.pay-done {
+  margin: 0;
+  color: #34d399;
+  font-weight: 700;
+}

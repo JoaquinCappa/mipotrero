@@ -72,7 +72,10 @@ const showTab = (tab) => {
     $(`view-${t}`).classList.toggle("hidden", t !== tab);
     $(`tab-${t}`).setAttribute("aria-selected", String(t === tab));
   });
-  if (tab === "resumen") loadSummary();
+  if (tab === "resumen") {
+    loadSummary();
+    loadPayments();
+  }
   if (tab === "pedidos") loadRequests();
 };
 document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
@@ -102,6 +105,40 @@ const loadSummary = async () => {
     ]));
   } catch (error) {
     $("summary").innerHTML = `<p class="muted">${esc(error.message)}</p>`;
+  }
+};
+
+const loadPayments = async () => {
+  const box = $("summary-payments");
+  try {
+    const p = await api("/pagos/admin");
+    if (!p.activo) {
+      box.innerHTML = '<p class="muted">El cobro online todavía no está activado. Se activa cuando cargues el token de Mercado Pago.</p>';
+      return;
+    }
+    const money = (n) => `$${Number(n || 0).toLocaleString("es-AR")}`;
+    const owed = p.canchas.reduce((s, c) => s + c.aPagar, 0);
+    const rows = p.canchas.length ? p.canchas.map((c) => `
+        <li><span><strong>${esc(c.cancha)}</strong><br><span class="muted">${esc(c.pagos)} pago(s) · cobrado ${esc(money(c.cobrado))} · a pagar ${esc(money(c.aPagar))}</span></span>
+        ${c.aPagar > 0 && c.pitchId ? `<button type="button" class="btn btn-small btn-settle" data-pitch="${esc(c.pitchId)}" data-name="${esc(c.cancha)}" data-amount="${esc(c.aPagar)}">Marcar pagado</button>` : '<span class="muted">al día</span>'}</li>`).join("")
+      : '<li class="muted">Todavía no hay pagos.</li>';
+    box.innerHTML = `<div class="tiles"><div class="tile"><strong>${esc(money(p.total))}</strong><span>cobrado en total</span></div>
+      <div class="tile"><strong>${esc(money(owed))}</strong><span>falta pagar a las canchas</span></div></div>
+      <ul class="bars">${rows}</ul>`;
+    box.querySelectorAll(".btn-settle").forEach((b) => b.addEventListener("click", async () => {
+      if (!window.confirm(`¿Ya le pagaste ${money(b.dataset.amount)} a ${b.dataset.name}? Se marca todo lo cobrado hasta ahora como pagado.`)) return;
+      b.disabled = true;
+      try {
+        const res = await api("/pagos/admin/liquidar", { method: "POST", body: { pitchId: b.dataset.pitch } });
+        show(res.mensaje);
+        await loadPayments();
+      } catch (error) {
+        show(error.message, "error");
+        b.disabled = false;
+      }
+    }));
+  } catch (error) {
+    box.innerHTML = `<p class="muted">${esc(error.message)}</p>`;
   }
 };
 

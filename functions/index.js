@@ -11,6 +11,7 @@ const { setGlobalOptions } = require('firebase-functions/v2');
 setGlobalOptions({ region: 'us-central1' });
 
 const app = require('./server');
+// Cobro online: cuando exista el secreto, agregar { secrets: ['MP_ACCESS_TOKEN'] } como primer parámetro.
 exports.api = onRequest(app);
 
 // Recordatorios de partidos: 24 h y 2 h antes, a los jugadores anotados.

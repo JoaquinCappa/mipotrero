@@ -1675,6 +1675,61 @@ const renderShareButton = (match) => `
   </a>`;
 
 // ?partido=ID: partido que alguien compartió; se abre apenas cargan los partidos.
+// ---- Cobro online (Mercado Pago). Si no está activado, no se muestra nada. ----
+const hydratePayButtons = async (container) => {
+  const slots = [...(container?.querySelectorAll(".pay-slot") || [])];
+  if (!slots.length) return;
+  try {
+    const ids = slots.map((s) => s.dataset.matchId).join(",");
+    const { activo, pagos } = await callApiWithRetry(`/pagos/estado?matchIds=${encodeURIComponent(ids)}`);
+    if (!activo) return;
+    slots.forEach((slot) => {
+      const status = pagos?.[slot.dataset.matchId];
+      if (status === "approved") {
+        slot.innerHTML = '<p class="pay-done">✓ Pagaste tu lugar</p>';
+        return;
+      }
+      const pending = status === "pending" ? '<p class="form-hint">Si ya pagaste, puede tardar unos minutos en confirmarse.</p>' : "";
+      slot.innerHTML = `${pending}<button type="button" class="btn-primary btn-pay" data-match-id="${escapeHtml(slot.dataset.matchId)}">💳 Pagar mi lugar ${formatPesos(slot.dataset.amount)}</button>`;
+    });
+  } catch (error) {
+    console.warn("No se pudo consultar el estado de pago:", error);
+  }
+};
+
+document.addEventListener("click", async (event) => {
+  const btn = event.target.closest(".btn-pay");
+  if (!btn) return;
+  btn.disabled = true;
+  btn.textContent = "Abriendo Mercado Pago...";
+  try {
+    const { url } = await callApiWithRetry("/pagos/checkout", { method: "POST", body: { matchId: btn.dataset.matchId } });
+    if (url) window.location.href = url;
+  } catch (error) {
+    showGlobalMessage(error?.data?.mensaje || "No se pudo iniciar el pago.", "error");
+    btn.disabled = false;
+    btn.textContent = "💳 Pagar mi lugar";
+  }
+});
+
+// Vuelta de Mercado Pago: ?pago=ok|pendiente|error
+const paymentReturn = (() => {
+  try {
+    return new URLSearchParams(window.location.search).get("pago");
+  } catch {
+    return null;
+  }
+})();
+if (paymentReturn) {
+  const messages = {
+    ok: ["¡Pago recibido! En unos segundos aparece como pagado.", "exito"],
+    pendiente: ["Tu pago quedó pendiente. Te avisamos cuando se acredite.", "info"],
+    error: ["El pago no se completó. Podés intentarlo de nuevo desde Mis partidos.", "error"]
+  };
+  const [text, type] = messages[paymentReturn] || messages.error;
+  setTimeout(() => showGlobalMessage(text, type), 1200);
+}
+
 let sharedMatchId = (() => {
   try {
     return new URLSearchParams(window.location.search).get("partido");
@@ -2340,6 +2395,14 @@ const subscribeUserMatches = () => {
         <p>Equipo B: ${teamB}</p>
         ${renderIndividuals(match)}
         ${renderStatusBlock(status)}
+        ${(() => {
+          // Lugar para "Pagar mi lugar": lo completa hydratePayButtons si el cobro online está activo.
+          const counts = match.isIndividualPlayer || match.isCaptainA || match.isCaptainB
+            || [match.teamA, match.teamB].some((t) => Array.isArray(t?.confirmedIds) && t.confirmedIds.includes(currentUserId));
+          return counts && !status.isCancelled && Number(match.perPlayerCost) > 0
+            ? `<div class="pay-slot" data-match-id="${escapeHtml(match.id)}" data-amount="${Number(match.perPlayerCost)}"></div>`
+            : "";
+        })()}
         ${
           !status.isCancelled && !status.isCompleted && !status.isFull ? renderShareButton(match) : ""
         }
@@ -2478,6 +2541,7 @@ const subscribeUserMatches = () => {
     }
 
     list.innerHTML = allItems.map((item) => renderUserCard(item)).join("");
+    hydratePayButtons(list);
 
     if (adminContainer) {
       if (!isAdminUser) {

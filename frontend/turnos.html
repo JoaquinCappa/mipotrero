@@ -117,7 +117,11 @@
         </div>
         <div class="card"><h3 style="font-size:0.95rem">Partidos de los últimos 30 días por cancha</h3><ul id="summary-pitches" class="bars"></ul></div>
         <div class="card"><h3 style="font-size:0.95rem">Por estado y modalidad</h3><ul id="summary-status" class="bars"></ul></div>
-        <div class="card"><h3 style="font-size:0.95rem">Pagos</h3><p class="muted" id="summary-payments">El cobro online todavía no está activado. Cuando conectemos Mercado Pago, acá vas a ver los pagos de cada turno.</p></div>
+        <div class="card">
+          <h3 style="font-size:0.95rem">Pagos online (Mercado Pago)</h3>
+          <p class="muted" style="margin:0.25rem 0 0.5rem">La plata entra a la cuenta de Mi Potrero. Acá ves cuánto cobró cada cancha y cuánto falta pagarle.</p>
+          <div id="summary-payments"><p class="muted">Cargando...</p></div>
+        </div>
       </div>
 
       <div id="view-pedidos" class="hidden">
