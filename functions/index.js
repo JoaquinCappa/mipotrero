@@ -11,8 +11,11 @@ const { setGlobalOptions } = require('firebase-functions/v2');
 setGlobalOptions({ region: 'us-central1' });
 
 const app = require('./server');
-// Cobro online: cuando exista el secreto, agregar { secrets: ['MP_ACCESS_TOKEN'] } como primer parámetro.
-exports.api = onRequest(app);
+// Cobro online (Mercado Pago): solo en los proyectos que ya tienen cargado el secreto MP_ACCESS_TOKEN.
+// Para producción: cargar el secreto en mi-potrero-82 y agregarlo a esta lista.
+const PROJECTS_WITH_PAYMENTS = ['mi-potrero-pruebas'];
+const withPayments = PROJECTS_WITH_PAYMENTS.includes(process.env.GCLOUD_PROJECT);
+exports.api = onRequest(withPayments ? { secrets: ['MP_ACCESS_TOKEN'] } : {}, app);
 
 // Recordatorios de partidos: 24 h y 2 h antes, a los jugadores anotados.
 const { sendMatchReminders } = require('./controllers/partidos.controller');
