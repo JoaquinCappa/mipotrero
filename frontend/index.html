@@ -121,6 +121,10 @@
           <input type="tel" id="reg-phone" placeholder="Teléfono (ej: 261 555 1234)" autocomplete="tel-national" inputmode="tel" required>
           <label for="reg-edad" class="visually-hidden">Edad</label>
           <input type="number" id="reg-edad" placeholder="Edad" min="10" max="90" inputmode="numeric" required>
+          <label id="guardian-consent-wrap" class="guardian-consent hidden">
+            <input type="checkbox" id="reg-guardian-consent">
+            <span>Tengo menos de 18 y mi madre, padre o tutor me autorizó a usar Mi Potrero.</span>
+          </label>
           <label for="reg-password" class="visually-hidden">Contraseña</label>
           <input type="password" id="reg-password" placeholder="Contraseña (mínimo 6 caracteres)" autocomplete="new-password" minlength="6" required>
           <p class="form-hint">Al registrarte aceptás nuestra <a href="/privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</p>
@@ -1007,7 +1011,7 @@
   <div id="phone-verification-modal" class="phone-modal hidden">
     <div class="phone-modal-content">
       <h3>Verificar teléfono</h3>
-      <p>Te mandamos un código por SMS para confirmar tu número. Así el capitán puede contactarte para el partido.</p>
+      <p>Te mandamos un código por SMS para confirmar tu número. Así evitamos cuentas falsas. Tu número no se muestra a otros jugadores.</p>
       <input type="tel" id="phone-modal-number" placeholder="Ej: 261 507 9057" required>
       <button type="button" id="phone-modal-send">Enviar código</button>
       <div id="phone-modal-code-section" class="hidden">

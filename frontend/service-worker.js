@@ -1,4 +1,4 @@
-const CACHE_VERSION = "2026-11-02-01";
+const CACHE_VERSION = "2026-11-27-02";
 const CACHE_NAME = `mi-potrero-static-${CACHE_VERSION}`;
 const ASSETS = [
   "./",
@@ -110,7 +110,8 @@ self.addEventListener("fetch", (event) => {
 
   if (networkFirst) {
     event.respondWith(
-      fetch(request)
+      // cache: "no-cache" revalida con el servidor: tras publicar nunca queda el app.js viejo.
+      fetch(request, { cache: "no-cache" })
         .then((response) => {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));

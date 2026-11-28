@@ -99,6 +99,13 @@ const registerUser = async (req, res) => {
     return res.status(400).json({ mensaje: 'Numero de telefono invalido.' });
   }
 
+  const isMinor = edad < 18;
+  if (isMinor && req.body?.guardianConsent !== true) {
+    return res.status(400).json({
+      mensaje: 'Si tenés menos de 18 años necesitás la autorización de tu madre, padre o tutor.',
+    });
+  }
+
   try {
     const normalizedNombre = nombre.trim();
     const nombreLower = normalizedNombre.toLowerCase();
@@ -141,6 +148,9 @@ const registerUser = async (req, res) => {
       pendingPhoneNumber: normalizedPhone,
       edad,
       age: edad,
+      // Declaracion del usuario al registrarse (no es una verificacion de identidad).
+      guardianConsent: isMinor ? true : null,
+      guardianConsentAt: isMinor ? timestamp : null,
       teams: [],
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -421,6 +431,26 @@ const deleteAccount = async (req, res) => {
         keepShields = true;
       }
       await teamDoc.ref.update(update);
+    }
+
+    // Partidos: el historial queda, pero sin el nombre ni la edad de quien borro su cuenta.
+    // shortcut: recorre toda la coleccion matches (no se puede filtrar por un campo dentro del array); con miles de partidos, guardar un array de uids y filtrar con array-contains.
+    const matchesSnap = await db.collection('matches').get();
+    for (const matchDoc of matchesSnap.docs) {
+      const match = matchDoc.data();
+      const update = {};
+      const players = Array.isArray(match.individualPlayers) ? match.individualPlayers : [];
+      if (players.some((p) => p?.userId === uid)) {
+        update.individualPlayers = players.map((p) => (p?.userId === uid
+          ? { ...p, userId: null, name: 'Jugador eliminado', age: null }
+          : p));
+      }
+      ['teamA', 'teamB'].forEach((side) => {
+        if (match[side]?.captainId === uid) {
+          update[`${side}.captainName`] = 'Capitán eliminado';
+        }
+      });
+      if (Object.keys(update).length) await matchDoc.ref.update(update);
     }
 
     const related = await Promise.all([

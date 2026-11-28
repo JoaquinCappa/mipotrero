@@ -5296,3 +5296,27 @@ button.quick-match.quick-match-shared {
   border-color: var(--brand-green) !important;
   box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.35) !important;
 }
+
+/* Autorización para menores de 18 en el registro */
+.guardian-consent {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.guardian-consent.hidden {
+  display: none;
+}
+
+.auth-form .guardian-consent input {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  padding: 0;
+  flex-shrink: 0;
+  accent-color: var(--brand-green);
+}

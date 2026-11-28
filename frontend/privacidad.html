@@ -36,9 +36,10 @@
       <h2>Qué datos recolectamos</h2>
       <ul>
         <li><strong>Cuenta:</strong> nombre de usuario, correo electrónico, contraseña (guardada cifrada por Firebase Authentication) o tu cuenta de Google si entrás con ella.</li>
-        <li><strong>Contacto:</strong> número de teléfono, que verificamos por SMS.</li>
+        <li><strong>Teléfono:</strong> lo verificamos por SMS para evitar cuentas falsas o duplicadas.</li>
         <li><strong>Perfil:</strong> edad y, si los cargás, posición, descripción y foto.</li>
-        <li><strong>Actividad:</strong> equipos que creás o integrás, partidos, invitaciones, solicitudes y los mensajes que enviás en ellas.</li>
+        <li><strong>Actividad:</strong> equipos que creás o integrás, partidos, invitaciones, solicitudes y el mensaje opcional que podés mandar al pedir lugar.</li>
+        <li><strong>Autorización de menores:</strong> si tenés menos de 18 años, guardamos que declaraste contar con la autorización de tu madre, padre o tutor.</li>
         <li><strong>Notificaciones:</strong> un identificador del dispositivo, solo si aceptás recibir avisos.</li>
         <li><strong>Datos técnicos:</strong> almacenamiento local del navegador y una cookie de sesión para mantenerte conectado.</li>
       </ul>
@@ -59,15 +60,25 @@
       <h2>Quién puede ver tu información</h2>
       <ul>
         <li><strong>Otros usuarios registrados</strong> ven tu nombre de usuario, tu edad cuando te sumás a un partido, tu perfil y los equipos que integrás.</li>
-        <li><strong>Capitanes y jugadores de un mismo partido</strong> pueden ver tu teléfono para coordinar el encuentro.</li>
-        <li>Tu correo electrónico no se muestra a otros usuarios.</li>
-        <li><strong>Proveedores:</strong> usamos Google Firebase (autenticación, base de datos, archivos, notificaciones y servidores). Los datos se alojan en servidores de Google, que pueden estar fuera de Argentina, con las garantías de seguridad de ese proveedor.</li>
+        <li><strong>Tu teléfono y tu correo electrónico no se muestran a otros usuarios.</strong> Solo el equipo de Mi Potrero puede verlos, para resolver problemas con tu cuenta o con un partido.</li>
+        <li>Si compartís un partido por WhatsApp, el mensaje incluye solo los datos del partido (día, cancha, cupos y precio), no datos tuyos.</li>
       </ul>
     </section>
 
     <section>
+      <h2>Dónde se guardan: Google Firebase</h2>
+      <p>Usamos Google Firebase para el inicio de sesión, la base de datos, las fotos, las notificaciones y los servidores. Google trata tus datos <strong>por cuenta de Mi Potrero</strong>, solo para prestarnos ese servicio, según los Términos de Procesamiento y Seguridad de Datos de Firebase, que lo obligan a protegerlos y a no usarlos para otros fines.</p>
+      <p>Los servidores están en <strong>Estados Unidos</strong>, así que tus datos se transfieren fuera de Argentina. Al registrarte aceptás esa transferencia, que es necesaria para que la app funcione.</p>
+    </section>
+
+    <section>
       <h2>Cuánto tiempo los guardamos</h2>
-      <p>Mientras tengas tu cuenta activa. Si la eliminás, borramos tu perfil, tus fotos, invitaciones y solicitudes. Los equipos que capitaneabas pasan a otro integrante. Algunos registros de partidos ya jugados pueden conservar tu nombre como parte del historial.</p>
+      <p>Mientras tengas tu cuenta activa. Si la eliminás desde <strong>Cuenta → Eliminar mi cuenta</strong>:</p>
+      <ul>
+        <li>Borramos tu perfil, tu teléfono, tu correo, tus fotos, tus invitaciones y tus solicitudes, incluidos los mensajes que mandaste en ellas.</li>
+        <li>Los equipos que capitaneabas pasan a otro integrante; si eras el único integrante, el equipo se borra.</li>
+        <li>En los partidos donde participaste, tu nombre y tu edad se reemplazan por "Jugador eliminado", para que los demás conserven el historial sin datos tuyos.</li>
+      </ul>
     </section>
 
     <section>
@@ -83,7 +94,8 @@
 
     <section>
       <h2>Menores de edad</h2>
-      <p>Si tenés menos de 18 años, usá Mi Potrero con autorización de tu madre, padre o tutor.</p>
+      <p>Si tenés menos de 18 años necesitás la autorización de tu madre, padre o tutor. Al registrarte te pedimos que lo confirmes; no verificamos la identidad de quien autoriza, así que esa declaración queda bajo su responsabilidad.</p>
+      <p>Si sos madre, padre o tutor y querés que borremos la cuenta de un menor, escribinos al correo de arriba.</p>
     </section>
 
     <section>

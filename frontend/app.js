@@ -3770,13 +3770,20 @@ const setupAuthForms = () => {
       showGlobalMessage("Ese correo no está habilitado para administradores.", "info");
       return;
     }
+    const isMinor = typeof age === "number" && age < 18;
+    const guardianConsent = Boolean(byId("reg-guardian-consent")?.checked);
+    if (isMinor && !guardianConsent) {
+      showGlobalMessage("Si tenés menos de 18, marcá que tu madre, padre o tutor te autorizó.", "info");
+      byId("reg-guardian-consent")?.focus();
+      return;
+    }
     try {
       if (wantsAdmin && isAllowedAdminEmail(normalizedEmail)) {
         showGlobalMessage("Registro de administrador: usaremos este correo autorizado.", "info");
       }
       await callApiWithRetry("/auth/register", {
         method: "POST",
-        body: { nombre: finalName || "Administrador", email, password, phoneNumber, edad: age },
+        body: { nombre: finalName || "Administrador", email, password, phoneNumber, edad: age, guardianConsent: isMinor ? guardianConsent : undefined },
         authRequired: false
       });
       await signInWithEmailAndPassword(auth, email, password);
@@ -3803,6 +3810,16 @@ const setupAuthForms = () => {
       console.error("Error al iniciar sesion:", error);
       showGlobalMessage("Credenciales invalidas.", "error");
     }
+  });
+
+  // Menores de 18: aparece la casilla de autorización de madre, padre o tutor.
+  dom.registerAge?.addEventListener("input", () => {
+    const ageValue = Number(dom.registerAge.value);
+    const isMinor = Number.isFinite(ageValue) && ageValue > 0 && ageValue < 18;
+    const wrap = byId("guardian-consent-wrap");
+    wrap?.classList.toggle("hidden", !isMinor);
+    const box = byId("reg-guardian-consent");
+    if (box) box.required = isMinor;
   });
 
   dom.forgotPasswordLink?.addEventListener("click", async (event) => {
