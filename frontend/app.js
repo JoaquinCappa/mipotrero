@@ -314,7 +314,11 @@ const uploadImageFile = async (file, destinationPath) => {
 
 const updateProfilePhotoPreview = (url) => {
   if (!dom.profilePhotoPreview) return;
-  const source = typeof url === "string" && url.trim() ? url : defaultProfilePhotoSrc;
+  // Sin foto: iniciales del jugador (más personal que un genérico).
+  const hasName = currentUserName && currentUserName !== "-";
+  const source = typeof url === "string" && url.trim()
+    ? url
+    : hasName ? buildTeamShieldPlaceholder(currentUserName, "#10b981") : defaultProfilePhotoSrc;
   if (source) {
     dom.profilePhotoPreview.src = source;
     dom.profilePhotoPreview.alt =
@@ -834,7 +838,60 @@ const toggleAppView = (isLoggedIn) => {
   toggleHidden(dom.authContainer, isLoggedIn);
   toggleHidden(dom.contentContainer, !isLoggedIn);
   dom.logoutButton?.classList.toggle("hidden", !isLoggedIn);
+  document.body.classList.toggle("is-logged-in", isLoggedIn);
+  byId("notif-bell")?.classList.toggle("hidden", !isLoggedIn);
+  byId("bottom-nav")?.classList.toggle("hidden", !isLoggedIn);
+  if (!isLoggedIn) closeNotifPanel();
   window.scrollTo({ top: 0 });
+};
+
+// ---- Panel de notificaciones (campanita) ----
+const isNotifPanelOpen = () => document.body.classList.contains("notif-open");
+
+const closeNotifPanel = () => {
+  if (!isNotifPanelOpen()) return;
+  document.body.classList.remove("notif-open");
+  byId("notif-panel")?.setAttribute("aria-hidden", "true");
+  byId("notif-backdrop")?.classList.add("hidden");
+  const bell = byId("notif-bell");
+  bell?.setAttribute("aria-expanded", "false");
+  bell?.focus();
+};
+
+const openNotifPanel = () => {
+  document.body.classList.add("notif-open");
+  byId("notif-panel")?.setAttribute("aria-hidden", "false");
+  byId("notif-backdrop")?.classList.remove("hidden");
+  byId("notif-bell")?.setAttribute("aria-expanded", "true");
+  byId("notif-close")?.focus();
+};
+
+// El contador suma todo lo que espera una respuesta tuya.
+const updateNotifCount = () => {
+  const panel = byId("notif-panel");
+  if (!panel) return;
+  const total = panel.querySelectorAll(".invite-card, .join-request-card").length;
+  const badge = byId("notif-bell-count");
+  if (badge) {
+    badge.textContent = total > 9 ? "9+" : String(total);
+    badge.classList.toggle("hidden", total === 0);
+  }
+  byId("notif-bell")?.setAttribute("aria-label", total ? `Notificaciones: ${total} pendientes` : "Notificaciones");
+  byId("notif-empty")?.classList.toggle("hidden", total > 0);
+  panel.querySelector(".notifications-wrapper")?.classList.toggle("hidden", total === 0);
+};
+
+const setupNotifPanel = () => {
+  byId("notif-bell")?.addEventListener("click", () => (isNotifPanelOpen() ? closeNotifPanel() : openNotifPanel()));
+  byId("notif-close")?.addEventListener("click", closeNotifPanel);
+  byId("notif-backdrop")?.addEventListener("click", closeNotifPanel);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeNotifPanel();
+  });
+  const lists = ["invitaciones-list", "join-requests-list", "individual-requests-list"].map(byId).filter(Boolean);
+  const observer = new MutationObserver(updateNotifCount);
+  lists.forEach((list) => observer.observe(list, { childList: true, subtree: true }));
+  updateNotifCount();
 };
 
 const updateProfileCard = (profile = {}) => {
@@ -856,10 +913,24 @@ const updateProfileCard = (profile = {}) => {
   if (dom.profileEmail) dom.profileEmail.textContent = currentUserEmail || "-";
   if (dom.profileId) dom.profileId.textContent = currentUserId || "-";
   if (dom.profilePositionDisplay)
-    dom.profilePositionDisplay.textContent = profile.posicion || "Sin definir";
+    dom.profilePositionDisplay.textContent = profile.posicion || "Sin posición";
+  const setTag = (id, text) => {
+    const el = byId(id);
+    if (!el) return;
+    el.textContent = text || "";
+    el.classList.toggle("hidden", !text);
+  };
+  if ("piernaHabil" in profile) setTag("profile-foot-display", profile.piernaHabil ? `Pierna ${profile.piernaHabil.toLowerCase()}` : "");
+  if ("nivel" in profile) setTag("profile-level-display", profile.nivel || "");
   if (dom.profileDescriptionDisplay)
     dom.profileDescriptionDisplay.textContent =
-      profile.descripcion || "Completa tu perfil para que otros sepan como jugas.";
+      profile.descripcion || "Contá cómo jugás para que los capitanes te conozcan.";
+  const emailStatus = byId("profile-email-status");
+  if (emailStatus) {
+    const verified = Boolean(auth?.currentUser?.emailVerified);
+    emailStatus.textContent = verified ? "✓ Verificado" : "Pendiente";
+    emailStatus.dataset.state = verified ? "ok" : "pending";
+  }
   if (profile.photoUrl || currentUserPhotoUrl) {
     updateProfilePhotoPreview(profile.photoUrl || currentUserPhotoUrl);
   } else {
@@ -871,7 +942,7 @@ const updatePhoneDisplay = () => {
   if (!dom.profilePhone) return;
   const unlocked = Boolean(currentUserPhone) || isAdminUser;
   const phoneLabel = currentUserPhone || (isAdminUser ? ADMIN_AUTO_PHONE : "");
-  dom.profilePhone.textContent = phoneLabel || "Sin registrar";
+  dom.profilePhone.textContent = phoneLabel || "Sin verificar (opcional)";
   dom.profilePhone.dataset.status = unlocked ? "verified" : "missing";
   if (dom.phoneModalOpen) {
     dom.phoneModalOpen.classList.toggle("hidden", unlocked);
@@ -2454,8 +2525,8 @@ const subscribeInvitations = () => {
         .map(
           (invite) => `
             <div class="invite-card">
-              <h4>Invitacion al equipo: ${escapeHtml(invite.teamName)}</h4>
-              <p>Invitado por: ${escapeHtml(invite.inviterName || "Capitan")}</p>
+              <h4>Te invitaron a ${escapeHtml(invite.teamName)}</h4>
+              <p class="form-hint">Te invitó ${escapeHtml(invite.inviterName || "el capitán")}</p>
               <div class="invite-actions">
                 <button class="btn-primary" data-invite="${invite.id}" data-response="accepted">Aceptar</button>
                 <button class="btn-secundario" data-invite="${invite.id}" data-response="rejected">Rechazar</button>
@@ -3023,8 +3094,11 @@ const handlePlayerSearchInput = (queryText) => {
 
   dom.teamInviteSearchSpinner?.classList.remove("hidden");
   playerSearchDebounceTimer = setTimeout(async () => {
+    // Si el usuario siguió escribiendo, ignorar respuestas de búsquedas anteriores.
+    const searchId = (handlePlayerSearchInput.lastId = (handlePlayerSearchInput.lastId || 0) + 1);
     try {
       const results = await callApiWithRetry(`/equipos/players/search?query=${encodeURIComponent(q)}`);
+      if (searchId !== handlePlayerSearchInput.lastId) return;
       dom.teamInviteSearchSpinner?.classList.add("hidden");
       const players = Array.isArray(results) ? results : [];
       if (!dom.teamInviteSearchResults) return;
@@ -3328,6 +3402,9 @@ const subscribeIndividualRequests = () => {
           return `
             <div class="join-request-card">
               <h4>${escapeHtml(request.requesterName || "Jugador")} quiere sumarse a tu partido${request.requesterPhoneVerified ? ' <span class="verified-badge" title="Teléfono verificado">✓ verificado</span>' : ""}</h4>
+              ${[request.requesterPosition, request.requesterLevel, typeof request.requesterAge === "number" ? `${request.requesterAge} años` : ""].filter(Boolean).length
+                ? `<p class="request-player-tags">${[request.requesterPosition, request.requesterLevel, typeof request.requesterAge === "number" ? `${request.requesterAge} años` : ""].filter(Boolean).map((t) => `<span class="pf-tag">${escapeHtml(t)}</span>`).join("")}</p>`
+                : ""}
               <p>${escapeHtml(request.teamAName || "Tu partido")}${dateLabel ? ` - ${dateLabel}` : ""}${location}</p>
               ${ageLabel}
               ${message}
@@ -3417,8 +3494,11 @@ const refreshProfile = async () => {
       edad: currentUserAge,
       posicion: profile?.posicion,
       descripcion: profile?.descripcion,
+      piernaHabil: profile?.piernaHabil || null,
+      nivel: profile?.nivel || null,
       photoUrl: currentUserPhotoUrl
     });
+    syncProfileChips(profile || {});
     updatePhoneDisplay();
     setPhoneGateState(Boolean(currentUserPhone) || isAdmin);
     if (!isAdmin) {
@@ -3429,6 +3509,33 @@ const refreshProfile = async () => {
   } catch (error) {
     console.warn("No se pudo cargar el perfil:", error);
   }
+};
+
+// Botones de posición / pierna / nivel: reflejan lo guardado y escriben en el select oculto.
+const syncProfileChips = (profile) => {
+  const mark = (name, value) => {
+    document.querySelectorAll(`input[name="${name}"]`).forEach((input) => {
+      input.checked = Boolean(value) && input.value === value;
+    });
+  };
+  mark("pf-position", profile.posicion);
+  mark("pf-foot", profile.piernaHabil);
+  mark("pf-level", profile.nivel);
+  updateDescriptionCounter();
+};
+
+const updateDescriptionCounter = () => {
+  const counter = byId("profile-description-counter");
+  if (counter && dom.profileDescription) counter.textContent = `${dom.profileDescription.value.length}/240`;
+};
+
+const setupProfileChips = () => {
+  document.querySelectorAll('input[name="pf-position"]').forEach((input) => {
+    input.addEventListener("change", () => {
+      if (dom.profilePosition) dom.profilePosition.value = input.value;
+    });
+  });
+  dom.profileDescription?.addEventListener("input", updateDescriptionCounter);
 };
 
 const saveProfileExtras = async (event) => {
@@ -3453,9 +3560,12 @@ const saveProfileExtras = async (event) => {
     return;
   }
   try {
+    const checked = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value || null;
     const updates = {
       posicion: position || null,
       descripcion: description || null,
+      piernaHabil: checked("pf-foot"),
+      nivel: checked("pf-level"),
       edad: age,
       age,
       updatedAt: Date.now()
@@ -3468,6 +3578,8 @@ const saveProfileExtras = async (event) => {
     updateProfileCard({
       posicion: position,
       descripcion: description,
+      piernaHabil: updates.piernaHabil,
+      nivel: updates.nivel,
       nombre: currentUserName,
       edad: age
     });
@@ -3865,6 +3977,14 @@ const setupAuthForms = () => {
     }
   });
 
+  const doLogout = async () => {
+    try {
+      await signOut(auth);
+    } catch (error) {
+      console.error("Error al cerrar sesion:", error);
+    }
+  };
+  byId("btn-logout-profile")?.addEventListener("click", doLogout);
   dom.logoutButton?.addEventListener("click", async () => {
     try {
       await signOut(auth);
@@ -3900,6 +4020,12 @@ const navigateTo = (target, options = {}) => {
     const isActive = href === normalized;
     link.classList.toggle("active", isActive);
     link.setAttribute("aria-current", isActive ? "page" : "false");
+  });
+  document.querySelectorAll(".bottom-nav-link").forEach((link) => {
+    const isActive = link.dataset.section === normalized;
+    link.classList.toggle("active", isActive);
+    if (isActive) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
   });
   if (!options.skipHashUpdate) {
     const nextHash = `#${normalized}`;
@@ -4704,6 +4830,8 @@ const initApp = () => {
   setupTeamModals();
   setupProfileForm();
   setupCardActions();
+  setupProfileChips();
+  setupNotifPanel();
   setupUsernameCheck();
   byId("btn-resend-verification")?.addEventListener("click", () => sendVerificationEmail());
   setupPhoneVerification();

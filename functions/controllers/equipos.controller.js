@@ -1,4 +1,4 @@
-const { db, admin } = require('../config/firebase');
+const { db, admin } = require('../config/firebase');
 const { FieldValue } = require('firebase-admin/firestore');
 const messaging = admin.messaging();
 
@@ -209,15 +209,30 @@ const searchPlayers = async (req, res) => {
   }
 
   try {
-    const snapshot = await db
+    // Sin distinguir may\u00fasculas (en el celular casi siempre se escribe en min\u00fascula).
+    // Tambi\u00e9n busca por "nombre" tal cual y con may\u00fascula inicial, para perfiles viejos sin nombreLower.
+    const lower = queryText.toLowerCase();
+    const capitalized = lower.charAt(0).toUpperCase() + lower.slice(1);
+    const prefixQuery = (field, value) => db
       .collection('users')
-      .orderBy('nombre')
-      .startAt(queryText)
-      .endAt(`${queryText}\uf8ff`)
+      .orderBy(field)
+      .startAt(value)
+      .endAt(`${value}\uf8ff`)
       .limit(20)
       .get();
+    const snapshots = await Promise.all([
+      prefixQuery('nombreLower', lower),
+      prefixQuery('nombre', queryText),
+      prefixQuery('nombre', capitalized),
+    ]);
+    const seen = new Set();
+    const docs = snapshots.flatMap((snap) => snap.docs).filter((doc) => {
+      if (seen.has(doc.id)) return false;
+      seen.add(doc.id);
+      return true;
+    }).slice(0, 20);
 
-    const players = snapshot.docs
+    const players = docs
       .filter((doc) => doc.id !== req.user.uid)
       .map((doc) => {
         const data = doc.data();

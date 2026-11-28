@@ -63,6 +63,14 @@ async function main() {
       })
     );
 
+    // Campos nuevos del perfil: valores permitidos si, inventados no.
+    await assertSucceeds(
+      aliceDb.collection('users').doc('alice').update({ piernaHabil: 'Izquierda', nivel: 'Tranqui' })
+    );
+    await assertFails(
+      aliceDb.collection('users').doc('alice').update({ nivel: 'Leyenda absoluta' })
+    );
+
     // No puede modificar un campo protegido como nombre.
     await assertFails(
       aliceDb.collection('users').doc('alice').update({

@@ -26,10 +26,14 @@
     <span>Menú</span>
     </button>
     <div class="mobile-topbar-brand">
-      <img class="mobile-topbar-logo" src="https://i.imgur.com/bMT1rDc.jpeg" alt="Logo">
+      <img class="mobile-topbar-logo" src="https://i.imgur.com/bMT1rDc.jpeg" alt="">
       <span class="mobile-topbar-title">MI POTRERO</span>
     </div>
   </header>
+  <button id="notif-bell" class="btn-secondary notif-bell hidden" type="button" aria-label="Notificaciones" aria-controls="notif-panel" aria-expanded="false">
+    <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
+    <span id="notif-bell-count" class="notif-bell-count hidden" aria-hidden="true">0</span>
+  </button>
   <div class="layout">
     <div id="mobile-sidebar-backdrop" class="mobile-sidebar-backdrop hidden" aria-hidden="true"></div>
     <aside class="sidebar" id="sidebar" aria-label="Menú principal">
@@ -74,13 +78,6 @@
               <a href="#cuenta" class="nav-link">
                 <span class="material-symbols-outlined" aria-hidden="true">person</span>
                 <span class="nav-label">Cuenta</span>
-              </a>
-            </li>
-            <li>
-              <a href="#notificaciones" class="nav-link">
-                <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
-                <span class="nav-label">Invitaciones</span>
-                <span id="notification-count" class="notification-badge" aria-live="polite">0</span>
               </a>
             </li>
           </ul>
@@ -477,19 +474,19 @@
 
           <!-- Selector de pestañas de equipos -->
           <div class="teams-view-switch" id="teams-view-switch" role="tablist" aria-label="Vistas de equipos">
-            <button type="button" class="team-view-btn active" id="tab-explorar-equipos" role="tab" aria-selected="true" aria-controls="panel-explorar-equipos" data-tab="explorar">
+            <button type="button" class="btn-secondary team-view-btn active" id="tab-explorar-equipos" role="tab" aria-selected="true" aria-controls="panel-explorar-equipos" data-tab="explorar">
               <span>Explorar</span>
               <span class="tab-counter" id="badge-explorar-equipos-count">0</span>
             </button>
-            <button type="button" class="team-view-btn" id="tab-mis-equipos" role="tab" aria-selected="false" aria-controls="panel-mis-equipos" data-tab="mis-equipos">
+            <button type="button" class="btn-secondary team-view-btn" id="tab-mis-equipos" role="tab" aria-selected="false" aria-controls="panel-mis-equipos" data-tab="mis-equipos">
               <span>Mis equipos</span>
               <span class="tab-counter" id="badge-mis-equipos-count">0</span>
             </button>
-            <button type="button" class="team-view-btn" id="tab-solicitudes-equipos" role="tab" aria-selected="false" aria-controls="panel-solicitudes-equipos" data-tab="solicitudes">
+            <button type="button" class="btn-secondary team-view-btn" id="tab-solicitudes-equipos" role="tab" aria-selected="false" aria-controls="panel-solicitudes-equipos" data-tab="solicitudes">
               <span>Solicitudes</span>
               <span class="tab-counter badge-solicitudes" id="badge-solicitudes-equipos-count">0</span>
             </button>
-            <button type="button" class="team-view-btn" id="tab-crear-equipo" role="tab" aria-selected="false" aria-controls="panel-crear-equipo" data-tab="crear">
+            <button type="button" class="btn-secondary team-view-btn" id="tab-crear-equipo" role="tab" aria-selected="false" aria-controls="panel-crear-equipo" data-tab="crear">
               <span>Crear equipo</span>
             </button>
           </div>
@@ -503,8 +500,8 @@
                 <button type="button" id="teams-search-clear" class="teams-search-clear hidden" aria-label="Limpiar búsqueda">✕</button>
               </div>
               <div class="teams-filter-chips" role="group" aria-label="Filtros rápidos">
-                <button type="button" class="team-chip-filter active" data-filter="all">Todos</button>
-                <button type="button" class="team-chip-filter" data-filter="vacantes">Con cupos / Buscan gente</button>
+                <button type="button" class="btn-secondary team-chip-filter active" data-filter="all">Todos</button>
+                <button type="button" class="btn-secondary team-chip-filter" data-filter="vacantes">Con cupos / Buscan gente</button>
               </div>
             </div>
 
@@ -651,12 +648,12 @@
 
           <!-- Selector de vista: Disponibles / Mis Partidos -->
           <div class="matches-view-switch" id="matches-view-switch" role="tablist" aria-label="Vistas de partidos">
-            <button type="button" class="view-switch-btn active" data-view="disponibles" role="tab" aria-selected="true" id="tab-btn-disponibles">
+            <button type="button" class="btn-secondary view-switch-btn active" data-view="disponibles" role="tab" aria-selected="true" id="tab-btn-disponibles">
               <span class="tab-icon">⚽</span>
               <span class="tab-label">Disponibles</span>
               <span id="badge-disponibles-count" class="tab-count-badge hidden">0</span>
             </button>
-            <button type="button" class="view-switch-btn" data-view="mis-partidos" role="tab" aria-selected="false" id="tab-btn-mis-partidos">
+            <button type="button" class="btn-secondary view-switch-btn" data-view="mis-partidos" role="tab" aria-selected="false" id="tab-btn-mis-partidos">
               <span class="tab-icon">📋</span>
               <span class="tab-label">Mis partidos</span>
               <span id="badge-mis-count" class="tab-count-badge hidden">0</span>
@@ -740,84 +737,108 @@
 
         <!-- Sección de Cuenta visible con los IDs esperados por la app -->
         <section id="cuenta-section" class="content-section hidden">
-          <div class="section-heading">
-            <p class="section-eyebrow">Tu espacio</p>
-            <h2>Mi cuenta y perfil</h2>
-            <p>Actualizá tus datos y mostrales a los demás cómo jugás antes de llegar a la cancha.</p>
-          </div>
-          <div class="profile-overview">
-            <article class="profile-card">
-              <div class="profile-avatar">
-                <img id="profile-photo-preview" src="data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22160%22%20height%3D%22160%22%20viewBox%3D%220%200%20160%20160%22%3E%3Crect%20width%3D%22160%22%20height%3D%22160%22%20fill%3D%22%2325633c%22/%3E%3Ctext%20x%3D%2250%25%22%20y%3D%2255%25%22%20dominant-baseline%3D%22middle%22%20text-anchor%3D%22middle%22%20font-family%3D%22Poppins%2C%20sans-serif%22%20font-size%3D%2224%22%20fill%3D%22%23ffffff%22%3EJugador%3C/text%3E%3C/svg%3E" alt="Foto de perfil">
+          <h2 class="visually-hidden">Mi perfil</h2>
+          <article class="pf-hero">
+            <label class="pf-avatar" for="profile-photo-input" title="Cambiar foto">
+              <img id="profile-photo-preview" src="data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22160%22%20height%3D%22160%22%20viewBox%3D%220%200%20160%20160%22%3E%3Crect%20width%3D%22160%22%20height%3D%22160%22%20fill%3D%22%2325633c%22/%3E%3Ctext%20x%3D%2250%25%22%20y%3D%2255%25%22%20dominant-baseline%3D%22middle%22%20text-anchor%3D%22middle%22%20font-family%3D%22Poppins%2C%20sans-serif%22%20font-size%3D%2224%22%20fill%3D%22%23ffffff%22%3EJugador%3C/text%3E%3C/svg%3E" alt="Tu foto de perfil">
+              <span class="pf-avatar-edit" aria-hidden="true"><span class="material-symbols-outlined">photo_camera</span></span>
+              <span class="visually-hidden">Cambiar foto de perfil</span>
+            </label>
+            <input type="file" id="profile-photo-input" accept="image/jpeg,image/png,image/webp" class="visually-hidden">
+            <div class="pf-identity">
+              <div class="profile-name-row">
+                <h3 id="user-name-display">-</h3>
+                <span id="user-age-display" class="age-pill hidden">-</span>
               </div>
-              <ul class="profile-data">
-                <li>
-                  <span>Nombre</span>
-                  <div class="profile-name-row">
-                    <span id="user-name-display">-</span>
-                    <span id="user-age-display" class="age-pill hidden">-</span>
-                  </div>
-                </li>
-                <li>
-                  <span>Email</span>
-                  <span id="user-email-display">-</span>
-                </li>
-                <li>
-                  <span>ID</span>
-                  <span id="user-id-display">-</span>
-                </li>
-                <li>
-                  <span>Teléfono</span>
-                  <span id="user-phone-display" class="phone-status" data-status="missing">Sin registrar</span>
-                </li>
-                <li>
-                  <span>Posición</span>
-                  <span id="profile-position-display">Sin definir</span>
-                </li>
-                <li>
-                  <span>Descripción</span>
-                  <span id="profile-description-display">Completá tu perfil para que otros sepan cómo jugás.</span>
-                </li>
-              </ul>
-            </article>
-            <div class="profile-phone-actions">
-              <button type="button" class="btn-secundario" id="open-phone-modal">Verificar teléfono</button>
-              <small class="form-hint">Usamos SMS para validar y evitar duplicados.</small>
+              <p class="pf-tags">
+                <span id="profile-position-display" class="pf-tag">Sin posición</span>
+                <span id="profile-foot-display" class="pf-tag hidden"></span>
+                <span id="profile-level-display" class="pf-tag hidden"></span>
+              </p>
+              <p id="profile-description-display" class="pf-bio">Contá cómo jugás para que los capitanes te conozcan.</p>
             </div>
-            <form id="profile-extra-form" class="profile-form">
-              <h3>Completá mi perfil futbolero</h3>
-              <div class="form-field">
+          </article>
+
+          <div class="pf-checks">
+            <div class="pf-check">
+              <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+              <div>
+                <strong>Email</strong>
+                <span id="user-email-display">-</span>
+              </div>
+              <span id="profile-email-status" class="pf-status">-</span>
+            </div>
+            <div class="pf-check">
+              <span class="material-symbols-outlined" aria-hidden="true">call</span>
+              <div>
+                <strong>Teléfono</strong>
+                <span id="user-phone-display" class="phone-status" data-status="missing">Sin verificar</span>
+              </div>
+              <button type="button" class="btn-secondary pf-check-action" id="open-phone-modal">Verificar</button>
+            </div>
+            <span id="user-id-display" class="hidden" aria-hidden="true"></span>
+          </div>
+
+          <form id="profile-extra-form" class="profile-form pf-form">
+            <h3>Editar perfil</h3>
+
+            <fieldset class="pf-field">
+              <legend>Posición</legend>
+              <div class="pf-chips" role="radiogroup">
+                <label><input type="radio" name="pf-position" value="Arquero"><span>🧤 Arquero</span></label>
+                <label><input type="radio" name="pf-position" value="Defensor"><span>🛡️ Defensor</span></label>
+                <label><input type="radio" name="pf-position" value="Mediocampista"><span>🎯 Mediocampista</span></label>
+                <label><input type="radio" name="pf-position" value="Delantero"><span>⚡ Delantero</span></label>
+                <label><input type="radio" name="pf-position" value="Juego en todas"><span>🔄 En todas</span></label>
+              </div>
+              <select id="profile-position" class="visually-hidden" tabindex="-1" aria-hidden="true">
+                <option value=""></option>
+                <option value="Arquero">Arquero</option>
+                <option value="Defensor">Defensor</option>
+                <option value="Mediocampista">Mediocampista</option>
+                <option value="Delantero">Delantero</option>
+                <option value="Juego en todas">Juego en todas</option>
+              </select>
+            </fieldset>
+
+            <fieldset class="pf-field">
+              <legend>Pierna hábil</legend>
+              <div class="pf-chips" role="radiogroup">
+                <label><input type="radio" name="pf-foot" value="Derecha"><span>Derecha</span></label>
+                <label><input type="radio" name="pf-foot" value="Izquierda"><span>Izquierda</span></label>
+                <label><input type="radio" name="pf-foot" value="Ambas"><span>Ambas</span></label>
+              </div>
+            </fieldset>
+
+            <fieldset class="pf-field">
+              <legend>¿Cómo te gusta jugar?</legend>
+              <div class="pf-chips" role="radiogroup">
+                <label><input type="radio" name="pf-level" value="Tranqui"><span>😎 Tranqui</span></label>
+                <label><input type="radio" name="pf-level" value="Intermedio"><span>⚽ Intermedio</span></label>
+                <label><input type="radio" name="pf-level" value="Competitivo"><span>🔥 Competitivo</span></label>
+              </div>
+            </fieldset>
+
+            <div class="pf-row">
+              <div class="form-field pf-age">
                 <label for="profile-age">Edad</label>
-                <input type="number" id="profile-age" min="12" max="70" placeholder="Ej: 24">
+                <input type="number" id="profile-age" min="10" max="90" inputmode="numeric" placeholder="Ej: 24">
               </div>
-              <div class="form-field">
-                <label for="profile-position">Posición principal</label>
-                <select id="profile-position">
-                  <option value="">Seleccioná una posición</option>
-                  <option value="Arquero">Arquero</option>
-                  <option value="Defensa central">Defensa central</option>
-                  <option value="Lateral izquierdo">Lateral izquierdo</option>
-                  <option value="Lateral derecho">Lateral derecho</option>
-                  <option value="Volante defensivo">Volante defensivo</option>
-                  <option value="Volante mixto">Volante mixto</option>
-                  <option value="Volante creativo">Volante creativo</option>
-                  <option value="Extremo">Extremo</option>
-                  <option value="Delantero">Delantero</option>
-                  <option value="Otros">Otros</option>
-                </select>
-              </div>
-              <div class="form-field">
-                <label for="profile-description">Describí tu juego</label>
-                <textarea id="profile-description" maxlength="240" placeholder="Ej: Volante mixto con buen remate."></textarea>
-              </div>
-              <div class="form-field file-field">
-                <label for="profile-photo-input">Foto de perfil</label>
-                <input type="file" id="profile-photo-input" accept="image/*" />
-                <small class="form-hint">Usá una imagen cuadrada para que se vea perfecta.</small>
-              </div>
-              <button type="submit" class="btn-secundario w-100">Guardar perfil</button>
-              <div id="profile-form-feedback" class="mensaje hidden"></div>
-            </form>
+            </div>
+
+            <div class="form-field">
+              <label for="profile-description">Sobre vos <small class="pf-counter" id="profile-description-counter">0/240</small></label>
+              <textarea id="profile-description" maxlength="240" rows="3" placeholder="Ej: Me gusta tocar y llegar al área. Juego martes y jueves."></textarea>
+            </div>
+
+            <button type="submit" class="btn-primary w-100">Guardar cambios</button>
+            <div id="profile-form-feedback" class="mensaje hidden"></div>
+          </form>
+
+          <div class="pf-footer">
+            <button type="button" id="btn-logout-profile" class="btn-secondary w-100">
+              <span class="material-symbols-outlined" aria-hidden="true">logout</span> Cerrar sesión
+            </button>
             <div class="danger-zone">
               <h4>Eliminar cuenta</h4>
               <p class="form-hint">Borra tu perfil, tus invitaciones y solicitudes. Si sos capitán, el equipo pasa a otro integrante. No se puede deshacer.</p>
@@ -835,7 +856,22 @@
           </div>
         </section>
 
-        <section id="notificaciones-section" class="content-section hidden">
+      </div>
+
+      <div id="global-mensaje" class="mensaje hidden" role="status" aria-live="polite"></div>
+    </main>
+  </div>
+
+  <div id="notif-backdrop" class="notif-backdrop hidden" aria-hidden="true"></div>
+  <aside id="notif-panel" class="notif-panel" aria-label="Notificaciones" aria-hidden="true">
+    <header class="notif-panel-head">
+      <h2>Notificaciones</h2>
+      <button type="button" id="notif-close" class="btn-secondary notif-close" aria-label="Cerrar notificaciones">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+      <span id="notification-count" class="hidden" aria-hidden="true" style="display:none">0</span>
+    </header>
+    <p id="notif-empty" class="notif-empty">No tenés notificaciones por ahora. Cuando alguien te invite o pida lugar, aparece acá.</p>
           <div class="notifications-pref">
             <div>
               <h3>Notificaciones push</h3>
@@ -848,32 +884,42 @@
           </div>
           <div class="notifications-wrapper">
             <div class="notifications-column">
-              <h2>Mis invitaciones</h2>
+              <h3>Invitaciones a equipos</h3>
               <div id="invitaciones-list">
                 <p>Cargando invitaciones...</p>
               </div>
             </div>
             <div class="notifications-column">
-              <h2>Solicitudes para mis equipos</h2>
-              <p class="form-hint">Aquí verás las solicitudes de jugadores que quieren unirse a tus equipos.</p>
+              <h3>Quieren unirse a tus equipos</h3>
               <div id="join-requests-list">
                 <p>Cargando solicitudes...</p>
               </div>
             </div>
             <div class="notifications-column">
-              <h2>Solicitudes a mis partidos</h2>
-              <p class="form-hint">Jugadores sin equipo pueden pedirte un lugar. Decidí a quién sumas.</p>
+              <h3>Piden lugar en tus partidos</h3>
               <div id="individual-requests-list">
                 <p>Cargando solicitudes...</p>
               </div>
             </div>
           </div>
-        </section>
-      </div>
-
-      <div id="global-mensaje" class="mensaje hidden" role="status" aria-live="polite"></div>
-    </main>
-  </div>
+  </aside>
+  <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Navegación principal">
+    <a href="#explorar" class="bottom-nav-link" data-section="explorar">
+      <span class="material-symbols-outlined" aria-hidden="true">home</span><span>Inicio</span>
+    </a>
+    <a href="#partidos" class="bottom-nav-link" data-section="partidos">
+      <span class="material-symbols-outlined" aria-hidden="true">sports_soccer</span><span>Partidos</span>
+    </a>
+    <a href="#crear" class="bottom-nav-link bottom-nav-create" data-section="crear" aria-label="Crear partido">
+      <span class="material-symbols-outlined" aria-hidden="true">add</span><span>Crear</span>
+    </a>
+    <a href="#equipos" class="bottom-nav-link" data-section="equipos">
+      <span class="material-symbols-outlined" aria-hidden="true">groups</span><span>Equipos</span>
+    </a>
+    <a href="#cuenta" class="bottom-nav-link" data-section="cuenta">
+      <span class="material-symbols-outlined" aria-hidden="true">person</span><span>Perfil</span>
+    </a>
+  </nav>
   <footer class="site-footer">
     <div class="footer-content">
       <div class="footer-copy">

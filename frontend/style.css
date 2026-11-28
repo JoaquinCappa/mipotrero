@@ -5655,3 +5655,678 @@ a.btn {
   border: none !important;
   padding: 0 !important;
 }
+
+/* ===== Campanita de notificaciones ===== */
+button.notif-bell {
+  position: fixed;
+  top: 8px;
+  right: 12px;
+  z-index: 1450;
+  width: 40px;
+  height: 40px;
+  min-height: 0 !important;
+  padding: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50% !important;
+  border: 1px solid var(--ui-line) !important;
+  background: rgba(15, 29, 22, 0.9) !important;
+  color: #e6efe9 !important;
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+
+button.notif-bell.hidden {
+  display: none !important;
+}
+
+button.notif-bell:focus-visible {
+  outline: 2px solid var(--brand-green);
+  outline-offset: 2px;
+}
+
+.notif-bell-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.notif-bell-count.hidden {
+  display: none;
+}
+
+/* En celular la marca deja lugar a la campanita */
+.mobile-topbar {
+  padding-right: 64px !important;
+}
+
+.notif-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1490;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.notif-backdrop.hidden {
+  display: none;
+}
+
+.notif-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1495;
+  width: min(420px, 100vw);
+  padding: 0 1rem 2rem;
+  overflow-y: auto;
+  background: #0b1711;
+  border-left: 1px solid var(--ui-line);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform 0.22s ease, visibility 0.22s;
+}
+
+body.notif-open .notif-panel {
+  transform: none;
+  visibility: visible;
+}
+
+body.notif-open {
+  overflow: hidden;
+}
+
+.notif-panel-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 0 0.75rem;
+  background: #0b1711;
+  z-index: 1;
+}
+
+.notif-panel-head h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+button.notif-close {
+  width: 38px;
+  height: 38px;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #e6efe9 !important;
+  border: none !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.notif-empty {
+  margin: 2rem 0;
+  text-align: center;
+  color: var(--ui-muted);
+}
+
+.notif-empty.hidden,
+.notif-panel .notifications-wrapper.hidden {
+  display: none;
+}
+
+.notif-panel .notifications-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.notif-panel .notifications-column h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  color: var(--ui-muted);
+}
+
+.notif-panel .notifications-pref {
+  margin-top: 1.5rem;
+  padding: 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--ui-line);
+}
+
+.notif-panel .invite-card,
+.notif-panel .join-request-card {
+  padding: 0.9rem;
+  margin-bottom: 0.6rem;
+  border-radius: 12px;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+}
+
+/* Columnas sin pendientes no ocupan lugar */
+.notif-panel .notifications-column:not(:has(.invite-card, .join-request-card)) {
+  display: none;
+}
+
+/* ===== Barra de navegación inferior (celular) ===== */
+.bottom-nav {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .bottom-nav:not(.hidden) {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1300;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: end;
+    padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom));
+    background: rgba(8, 17, 12, 0.97);
+    border-top: 1px solid var(--ui-line);
+    backdrop-filter: blur(12px);
+  }
+
+  .bottom-nav-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 48px;
+    padding: 0.3rem 0;
+    color: #8fa298;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .bottom-nav-link .material-symbols-outlined {
+    font-size: 24px;
+  }
+
+  .bottom-nav-link.active {
+    color: #fff;
+  }
+
+  .bottom-nav-link.active .material-symbols-outlined {
+    color: var(--brand-green);
+  }
+
+  .bottom-nav-create .material-symbols-outlined {
+    width: 44px;
+    height: 44px;
+    margin-top: -14px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--brand-green);
+    color: var(--text-inverse) !important;
+    font-size: 28px;
+  }
+
+  /* Con la barra inferior, el menú hamburguesa sobra cuando hay sesión */
+  body.is-logged-in .mobile-menu-toggle {
+    display: none !important;
+  }
+
+  body.is-logged-in main {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom)) !important;
+  }
+
+  body.is-logged-in .site-footer {
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+
+  body.is-logged-in #global-mensaje {
+    top: 64px;
+  }
+}
+
+/* ===== Perfil ===== */
+.pf-hero {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem;
+  border-radius: var(--ui-radius);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(16, 185, 129, 0.02));
+  border: 1px solid var(--ui-line);
+}
+
+.pf-avatar {
+  position: relative;
+  flex-shrink: 0;
+  width: 88px;
+  height: 88px;
+  cursor: pointer;
+}
+
+.pf-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 2px solid rgba(16, 185, 129, 0.6);
+}
+
+.pf-avatar-edit {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--brand-green);
+  color: var(--text-inverse);
+  border: 2px solid #0b1711;
+}
+
+.pf-avatar-edit .material-symbols-outlined {
+  font-size: 17px;
+}
+
+.pf-avatar:hover img,
+#profile-photo-input:focus-visible + .pf-identity,
+.pf-avatar:focus-within img {
+  border-color: var(--brand-green);
+}
+
+.pf-identity {
+  min-width: 0;
+}
+
+.pf-identity h3 {
+  margin: 0;
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+
+.pf-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.45rem 0 0.35rem;
+}
+
+.pf-tag {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #d5e0da;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.pf-tag.hidden {
+  display: none;
+}
+
+.pf-bio {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 0.88rem;
+}
+
+.pf-checks {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.pf-check {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+}
+
+.pf-check > .material-symbols-outlined {
+  color: var(--ui-muted);
+}
+
+.pf-check strong {
+  display: block;
+  font-size: 0.85rem;
+}
+
+.pf-check div span {
+  font-size: 0.82rem;
+  color: var(--ui-muted);
+  overflow-wrap: anywhere;
+}
+
+.pf-status {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #fbbf24;
+}
+
+.pf-status[data-state="ok"],
+.phone-status[data-status="verified"] {
+  color: #34d399 !important;
+}
+
+button.pf-check-action {
+  min-height: 34px !important;
+  padding: 0.3rem 0.8rem !important;
+  font-size: 0.82rem !important;
+  border-radius: 999px !important;
+}
+
+button.pf-check-action.hidden {
+  display: none !important;
+}
+
+.pf-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.1rem;
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+}
+
+.pf-form h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.pf-field {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pf-field legend {
+  margin-bottom: 0.45rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #d5e0da;
+}
+
+.pf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.pf-chips label {
+  position: relative;
+  cursor: pointer;
+}
+
+.pf-chips input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pf-chips span {
+  display: inline-block;
+  padding: 0.5rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #d5e0da;
+  font-size: 0.88rem;
+  font-weight: 600;
+  user-select: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.pf-chips input:checked + span {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: var(--brand-green);
+  color: #fff;
+}
+
+.pf-chips input:focus-visible + span {
+  outline: 2px solid var(--brand-green);
+  outline-offset: 2px;
+}
+
+.pf-age {
+  max-width: 140px;
+}
+
+.pf-counter {
+  float: right;
+  font-weight: 400;
+  color: var(--ui-muted);
+}
+
+.pf-form textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 0.7rem 0.85rem;
+  background: #0a1610 !important;
+  color: #f1f5f2 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 12px !important;
+  resize: vertical;
+}
+
+.pf-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.pf-footer #btn-logout-profile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+/* ===== Equipos: pestañas que no se cortan y modal más cómodo ===== */
+#equipos-section [class*="tabs"] {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+#equipos-section [class*="tabs"] button {
+  white-space: nowrap;
+  min-height: 40px !important;
+  padding: 0.45rem 0.9rem !important;
+  font-size: 0.88rem !important;
+}
+
+.team-modal-content textarea {
+  width: 100% !important;
+  min-height: 90px;
+  padding: 0.7rem 0.85rem !important;
+  background: #0a1610 !important;
+  color: #f1f5f2 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 12px !important;
+}
+
+/* Panel: pendientes arriba, la opción de push al final y en tono oscuro */
+.notif-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.notif-panel .notifications-pref {
+  order: 99;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  background: var(--ui-surface) !important;
+  color: #e6efe9 !important;
+  box-shadow: none !important;
+}
+
+.notif-panel .notifications-pref h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: #e6efe9 !important;
+}
+
+.notif-panel .notifications-pref .form-hint {
+  margin: 0;
+  color: var(--ui-muted) !important;
+}
+
+.notif-panel .pref-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.notif-panel .permission-label {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: var(--ui-muted) !important;
+  border: none !important;
+}
+
+.request-player-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.35rem 0;
+}
+
+/* ===== Pestañas y filtros: activa = verde, inactiva = tranquila (antes eran todas verdes) ===== */
+.teams-view-switch,
+.matches-view-switch {
+  display: flex !important;
+  gap: 0.4rem !important;
+  padding: 0.25rem !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid var(--ui-line) !important;
+  box-shadow: none !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.teams-view-switch::-webkit-scrollbar,
+.matches-view-switch::-webkit-scrollbar {
+  display: none;
+}
+
+button.team-view-btn,
+button.view-switch-btn,
+button.team-chip-filter {
+  flex: 0 0 auto;
+  min-height: 38px !important;
+  padding: 0.4rem 0.9rem !important;
+  border-radius: 999px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: #a9b8b0 !important;
+  font-size: 0.88rem !important;
+  white-space: nowrap;
+}
+
+.matches-view-switch button.view-switch-btn {
+  flex: 1 1 0;
+}
+
+button.team-chip-filter {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+button.team-view-btn.active,
+button.view-switch-btn.active,
+button.team-chip-filter.active,
+button.team-view-btn[aria-selected="true"],
+button.view-switch-btn[aria-selected="true"] {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(16, 185, 129, 0.6) !important;
+  color: #ffffff !important;
+}
+
+button.team-view-btn:focus-visible,
+button.view-switch-btn:focus-visible,
+button.team-chip-filter:focus-visible {
+  outline: 2px solid var(--brand-green) !important;
+  outline-offset: 2px;
+}
+
+/* Contadores dentro de las pestañas */
+.team-view-btn .tab-counter,
+.view-switch-btn .tab-count-badge {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: inherit !important;
+  border-radius: 999px;
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+}
+
+/* Encabezados de sección más compactos */
+.section-heading h2,
+.teams-section-heading h2 {
+  font-size: clamp(1.4rem, 5vw, 1.9rem) !important;
+  margin: 0.15rem 0 0.35rem !important;
+}
+
+.section-heading p,
+.teams-section-heading p {
+  color: var(--ui-muted) !important;
+  font-size: 0.92rem !important;
+}
+
+.section-eyebrow {
+  display: none !important;
+}
+
+/* Botón principal de cada sección: sólido, sin brillo */
+.btn-header-create-team {
+  min-height: 44px !important;
+}
+
+/* Tarjetas de equipo: banner más bajo y menos saturado */
+.team-card-banner {
+  height: 56px !important;
+  opacity: 0.85;
+}
+
+/* Foco visible en todo lo que se puede tocar (accesibilidad con teclado) */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--brand-green) !important;
+  outline-offset: 2px !important;
+}
+
+/* Respeto a quien pide menos movimiento */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

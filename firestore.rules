@@ -14,11 +14,21 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
         'posicion',
         'descripcion',
+        'piernaHabil',
+        'nivel',
         'edad',
         'age',
         'photoUrl',
         'updatedAt'
-      ]);
+      ]) && validProfileChoices();
+    }
+
+    // Valores permitidos para los campos del perfil que eligen con botones.
+    function validProfileChoices() {
+      let d = request.resource.data;
+      return (!('piernaHabil' in d) || d.piernaHabil == null || d.piernaHabil in ['Derecha', 'Izquierda', 'Ambas'])
+        && (!('nivel' in d) || d.nivel == null || d.nivel in ['Tranqui', 'Intermedio', 'Competitivo'])
+        && (!('descripcion' in d) || d.descripcion == null || (d.descripcion is string && d.descripcion.size() <= 240));
     }
 
     function authEmail() {

@@ -423,6 +423,8 @@ const requestIndividualJoin = async (req, res) => {
       requesterName,
       requesterAge,
       requesterPhoneVerified: userData?.phoneVerified === true,
+      requesterPosition: typeof userData?.posicion === 'string' ? userData.posicion.slice(0, 40) : null,
+      requesterLevel: typeof userData?.nivel === 'string' ? userData.nivel.slice(0, 20) : null,
       status: 'pending',
       message: note,
       modality: matchData.modality,
