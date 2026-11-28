@@ -447,6 +447,12 @@ const normalizeAnyPhone = (value) => {
   return normalizePhoneInput(trimmed) || trimmed;
 };
 
+// Fecha local en el mismo formato que guarda el formulario ("2026-12-05T21:00"): sirve para filtrar en Firestore.
+const localDateTimeString = (date = new Date()) => {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
 const isMatchExpired = (match) => {
   const status = buildMatchStatus(match);
   return status.hasValidDate && status.date.getTime() < Date.now();
@@ -2146,7 +2152,11 @@ const subscribeAvailableMatches = () => {
     unsubscribeAvailableMatches = null;
   }
   unsubscribeAvailableMatches = onSnapshot(
-    collection(db, "matches"),
+    query(
+      collection(db, "matches"),
+      where("status", "==", "open"),
+      where("dateTime", ">=", localDateTimeString())
+    ),
     async (snapshot) => {
       const matches = [];
       snapshot.forEach((docSnap) => {
@@ -2285,6 +2295,7 @@ const subscribeUserMatches = () => {
           ${match.requestMessage ? `<p class="form-hint">Tu mensaje enviado: "${escapeHtml(match.requestMessage)}"</p>` : ""}
           <div class="join-notice-box">
             <p>ℹ️ Tu solicitud está en revisión por el capitán del partido. No estás confirmado hasta que sea aprobada.</p>
+            <button type="button" class="btn-danger btn-danger-outline btn-leave-match" data-match-id="${escapeHtml(match.id)}" data-kind="request">Cancelar solicitud</button>
           </div>
         </div>`;
     }
@@ -2336,6 +2347,19 @@ const subscribeUserMatches = () => {
             ? `<button type="button" class="btn-danger btn-danger-outline btn-cancel-match" data-match-id="${escapeHtml(match.id)}">Cancelar partido</button>`
             : ""
         }
+        ${(() => {
+          if (match.isCaptainA || status.isCancelled || status.isCompleted) return "";
+          const confirmedTeammate = [match.teamA, match.teamB].some(
+            (t) => Array.isArray(t?.confirmedIds) && t.confirmedIds.includes(currentUserId)
+          );
+          if (match.isCaptainB) {
+            return `<button type="button" class="btn-danger btn-danger-outline btn-leave-match" data-match-id="${escapeHtml(match.id)}" data-kind="team">Bajar a mi equipo</button>`;
+          }
+          if (match.isIndividualPlayer || confirmedTeammate) {
+            return `<button type="button" class="btn-danger btn-danger-outline btn-leave-match" data-match-id="${escapeHtml(match.id)}" data-kind="player">Bajarme del partido</button>`;
+          }
+          return "";
+        })()}
       </div>`;
   };
 
@@ -2472,7 +2496,11 @@ const subscribeUserMatches = () => {
   });
 
   unsubscribeUserMatches = onSnapshot(
-    collection(db, "matches"),
+    query(
+      collection(db, "matches"),
+      where("status", "in", ["open", "full", "cancelled"]),
+      where("dateTime", ">=", `${localDateTimeString().slice(0, 10)}T00:00`)
+    ),
     (snapshot) => {
       confirmedMatches = [];
       snapshot.forEach((docSnap) => {
@@ -4664,7 +4692,27 @@ const setupCardActions = () => {
   document.addEventListener("click", async (event) => {
     const leaveBtn = event.target.closest(".btn-leave-team");
     const cancelBtn = event.target.closest(".btn-cancel-match");
-    if (!leaveBtn && !cancelBtn) return;
+    const leaveMatchBtn = event.target.closest(".btn-leave-match");
+    if (!leaveBtn && !cancelBtn && !leaveMatchBtn) return;
+
+    if (leaveMatchBtn) {
+      const kind = leaveMatchBtn.dataset.kind;
+      const question = kind === "request"
+        ? "¿Cancelar tu solicitud para este partido?"
+        : kind === "team"
+        ? "¿Bajar a tu equipo del partido? El partido vuelve a buscar rival y avisamos al organizador."
+        : "¿Bajarte del partido? Se libera tu lugar y avisamos al organizador.";
+      if (!window.confirm(question)) return;
+      leaveMatchBtn.disabled = true;
+      try {
+        const result = await callApiWithRetry("/partidos/leave", { method: "POST", body: { matchId: leaveMatchBtn.dataset.matchId } });
+        showGlobalMessage(result?.mensaje || "Listo.", "exito");
+      } catch (error) {
+        showGlobalMessage(error?.data?.mensaje || "No se pudo completar.", "error");
+        leaveMatchBtn.disabled = false;
+      }
+      return;
+    }
 
     if (leaveBtn) {
       const { teamId, teamName, owner, members } = leaveBtn.dataset;
