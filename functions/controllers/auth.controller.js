@@ -502,6 +502,7 @@ const deleteAccount = async (req, res) => {
       db.collection('invitations').where('fromUserId', '==', uid).get(),
       db.collection('teamJoinRequests').where('userId', '==', uid).get(),
       db.collection('individualRequests').where('requesterId', '==', uid).get(),
+      db.collection('matchConfirmations').where('userId', '==', uid).get(),
     ]);
     const refs = related.flatMap((snap) => snap.docs.map((d) => d.ref));
     refs.push(db.collection(COLLECTIONS.USERS).doc(uid), db.collection(COLLECTIONS.USUARIOS).doc(uid));

@@ -46,17 +46,45 @@ const sanitizeLocation = (incoming) => {
   };
 };
 
-const ensureTeamHasRequiredPlayers = (teamData, modality, contextMessage) => {
-  const required = modalityConfig[modality]?.playersPerTeam || null;
-  if (
-    required &&
-    (!Array.isArray(teamData.members) || teamData.members.length < required)
-  ) {
+// Con 3 integrantes ya se puede armar: el resto confirma por convocatoria y los cupos que falten
+// los completan jugadores sueltos.
+const MIN_TEAM_PLAYERS = 3;
+
+const ensureTeamHasRequiredPlayers = (teamData, _modality, contextMessage) => {
+  if (!Array.isArray(teamData.members) || teamData.members.length < MIN_TEAM_PLAYERS) {
     throw new HttpError(
       400,
-      `${contextMessage}. Se requieren al menos ${required} jugadores registrados para ${modality}.`
+      `${contextMessage}. El equipo necesita al menos ${MIN_TEAM_PLAYERS} integrantes.`
     );
   }
+};
+
+// Convocatoria: cada compañero (menos quien armó el partido) recibe "¿Podés jugar?".
+const sendTeamCallUps = async ({ matchId, side, teamData, teamId, organizerUid, organizerName, matchData }) => {
+  const others = (teamData.members || []).filter((id) => id && id !== organizerUid);
+  if (!others.length) return;
+  const batch = db.batch();
+  others.forEach((userId) => {
+    batch.set(db.collection('matchConfirmations').doc(`${matchId}_${userId}`), {
+      matchId,
+      side,
+      teamId,
+      teamName: teamData.name || 'tu equipo',
+      userId,
+      organizerName,
+      modality: matchData.modality || null,
+      dateTime: matchData.dateTime || null,
+      locationName: matchData.location?.name || null,
+      status: 'pending',
+      createdAt: FieldValue.serverTimestamp(),
+    });
+  });
+  await batch.commit();
+  await Promise.all(others.map((userId) => sendPushToUser(userId, {
+    title: `${organizerName} armó un partido con ${teamData.name || 'tu equipo'}`,
+    body: '¿Podés jugar? Confirmá en Mi Potrero.',
+    data: { type: 'matchCallUp', matchId },
+  })));
 };
 
 const getMatchCapacity = (matchData) =>
@@ -199,17 +227,13 @@ const createMatch = async (req, res) => {
     const creatorName = resolveDisplayName(userDoc.data(), 'Capitan');
 
     const config = modalityConfig[modality] || null;
-    const teamAPlayerCount = config
-      ? Math.min(teamData.members.length, config.playersPerTeam)
-      : teamData.members.length;
-
-    await db.collection('matches').add({
+    const matchData = {
       dateTime,
       modality,
       location: location || null,
       status: 'open',
       maxPlayers: config?.maxPlayers || null,
-      confirmedPlayers: teamAPlayerCount,
+      confirmedPlayers: 1, // quien lo arma; el resto suma al confirmar la convocatoria
       perPlayerCost: location?.price || PER_PLAYER_COST,
       individualPlayers: [],
       teamA: {
@@ -217,15 +241,18 @@ const createMatch = async (req, res) => {
         name: teamData.name,
         captainId: teamData.ownerId,
         captainName: creatorName,
-        playerCount: teamAPlayerCount,
+        playerCount: 1,
+        confirmedIds: [uid],
       },
       teamB: null,
       createdAt: FieldValue.serverTimestamp(),
-    });
+    };
+    const matchRef = await db.collection('matches').add(matchData);
+    await sendTeamCallUps({ matchId: matchRef.id, side: 'teamA', teamData, teamId, organizerUid: uid, organizerName: creatorName, matchData });
 
     return res
       .status(201)
-      .json({ mensaje: `Partido de ${modality} creado exitosamente.` });
+      .json({ mensaje: `Partido de ${modality} creado. Les avisamos a tus compañeros para que confirmen.` });
   } catch (error) {
     return sendError(res, error, 'Error al crear el partido.');
   }
@@ -260,6 +287,7 @@ const joinMatch = async (req, res) => {
   const matchRef = db.collection('matches').doc(matchId);
   const teamRef = db.collection('teams').doc(teamId);
   const userRef = db.collection('users').doc(uid);
+  let joinedInfo = null;
 
   try {
     await db.runTransaction(async (transaction) => {
@@ -308,10 +336,7 @@ const joinMatch = async (req, res) => {
         'El equipo no cumple con la cantidad minima'
       );
 
-      const config = modalityConfig[matchData.modality] || null;
-      const teamPlayerCount = config
-        ? Math.min(teamData.members.length, config.playersPerTeam)
-        : teamData.members.length;
+      const teamPlayerCount = 1; // quien suma al equipo; el resto confirma por convocatoria
       const maxPlayers = getMatchCapacity(matchData);
       const confirmedPlayers = getConfirmedPlayers(matchData);
       if (maxPlayers && confirmedPlayers + teamPlayerCount > maxPlayers) {
@@ -321,6 +346,7 @@ const joinMatch = async (req, res) => {
 
       const userData = userDoc.exists ? userDoc.data() : {};
 
+      joinedInfo = { teamData, matchData, organizerName: resolveDisplayName(userData, 'Jugador') };
       transaction.update(matchRef, {
         teamB: {
           id: teamId,
@@ -328,6 +354,7 @@ const joinMatch = async (req, res) => {
           captainId: teamData.ownerId,
           captainName: resolveDisplayName(userData, 'Jugador'),
           playerCount: teamPlayerCount,
+          confirmedIds: [uid],
         },
         confirmedPlayers: nextConfirmedPlayers,
         maxPlayers: maxPlayers || null,
@@ -335,9 +362,15 @@ const joinMatch = async (req, res) => {
       });
     });
 
+    if (joinedInfo) {
+      await sendTeamCallUps({
+        matchId, side: 'teamB', teamData: joinedInfo.teamData, teamId, organizerUid: uid,
+        organizerName: joinedInfo.organizerName, matchData: joinedInfo.matchData,
+      });
+    }
     return res
       .status(200)
-      .json({ mensaje: 'Te has unido al partido exitosamente.' });
+      .json({ mensaje: 'Tu equipo se sumó al partido. Les avisamos a tus compañeros para que confirmen.' });
   } catch (error) {
     return sendError(res, error, 'Error al unirte al partido.');
   }
@@ -597,6 +630,54 @@ const listPitchOptions = (_req, res) => {
  * El capitan organizador cancela su partido. Avisa al rival y a los jugadores individuales
  * y rechaza las solicitudes individuales pendientes.
  */
+/**
+ * Respuesta a la convocatoria: "Voy" suma al jugador a su equipo en el partido.
+ */
+const respondCallUp = async (req, res) => {
+  const uid = req.user.uid;
+  const matchId = String(req.body?.matchId || '').trim();
+  const response = req.body?.response;
+  if (!matchId || !['accepted', 'declined'].includes(response)) {
+    return res.status(400).json({ mensaje: 'matchId y response (accepted|declined) son requeridos.' });
+  }
+  const confirmRef = db.collection('matchConfirmations').doc(`${matchId}_${uid}`);
+  const matchRef = db.collection('matches').doc(matchId);
+  try {
+    let message = 'Listo, avisamos que no podés.';
+    await db.runTransaction(async (transaction) => {
+      const [confirmDoc, matchDoc] = await Promise.all([transaction.get(confirmRef), transaction.get(matchRef)]);
+      if (!confirmDoc.exists || confirmDoc.data().userId !== uid) throw new HttpError(404, 'Convocatoria no encontrada.');
+      if (confirmDoc.data().status !== 'pending') throw new HttpError(400, 'Ya respondiste esta convocatoria.');
+      if (!matchDoc.exists) throw new HttpError(404, 'Partido no encontrado.');
+      const match = matchDoc.data();
+      if (match.status === 'cancelled') throw new HttpError(400, 'El partido fue cancelado.');
+
+      if (response === 'accepted') {
+        const side = confirmDoc.data().side === 'teamB' ? 'teamB' : 'teamA';
+        const team = match[side] || {};
+        const perTeam = modalityConfig[match.modality]?.playersPerTeam || null;
+        const capacity = getMatchCapacity(match);
+        const confirmed = getConfirmedPlayers(match);
+        if ((perTeam && (Number(team.playerCount) || 0) >= perTeam) || (capacity && confirmed >= capacity)) {
+          throw new HttpError(409, 'Ya se completaron los lugares de tu equipo.');
+        }
+        const next = confirmed + 1;
+        transaction.update(matchRef, {
+          [`${side}.playerCount`]: (Number(team.playerCount) || 0) + 1,
+          [`${side}.confirmedIds`]: FieldValue.arrayUnion(uid),
+          confirmedPlayers: next,
+          status: capacity && next >= capacity ? 'full' : match.status,
+        });
+        message = '¡Confirmado! Ya estás en el partido.';
+      }
+      transaction.update(confirmRef, { status: response, respondedAt: FieldValue.serverTimestamp() });
+    });
+    return res.status(200).json({ mensaje: message });
+  } catch (error) {
+    return sendError(res, error, 'No se pudo registrar tu respuesta.');
+  }
+};
+
 const cancelMatch = async (req, res) => {
   const uid = req.user.uid;
   const matchId = String(req.body?.matchId || '').trim();
@@ -639,7 +720,20 @@ const cancelMatch = async (req, res) => {
       await batch.commit();
     }
 
+    // Convocatorias sin responder ya no sirven.
+    const pendingCallUps = await db.collection('matchConfirmations')
+      .where('matchId', '==', matchId)
+      .where('status', '==', 'pending')
+      .get();
+    if (!pendingCallUps.empty) {
+      const callUpBatch = db.batch();
+      pendingCallUps.docs.forEach((d) => callUpBatch.update(d.ref, { status: 'cancelled' }));
+      await callUpBatch.commit();
+    }
+
     const notify = new Set([
+      ...(matchData.teamA?.confirmedIds || []),
+      ...(matchData.teamB?.confirmedIds || []),
       matchData.teamB?.captainId,
       ...(matchData.individualPlayers || []).map((p) => p.userId),
       ...pending.docs.map((d) => d.data().requesterId),
@@ -693,6 +787,7 @@ const listPublicMatches = async (_req, res) => {
 };
 
 module.exports = {
+  respondCallUp,
   listPublicMatches,
   cancelMatch,
   createMatch,

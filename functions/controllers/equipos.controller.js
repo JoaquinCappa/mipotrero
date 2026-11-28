@@ -186,6 +186,7 @@ const listTeams = async (req, res) => {
         shieldUrl: data.shieldUrl || null,
         membersCount: Array.isArray(data.members) ? data.members.length : 0,
         memberNames,
+        members: Array.isArray(data.members) ? data.members : [],
         ownerId: data.ownerId || null,
         ownerName: memberNames.length ? memberNames[0] : null,
         createdAt: data.createdAt || null,
@@ -246,6 +247,39 @@ const searchPlayers = async (req, res) => {
     return res.status(200).json(players);
   } catch (error) {
     return sendError(res, error, 'Error al buscar jugadores.');
+  }
+};
+
+/**
+ * Perfil público de un jugador: lo que otros pueden ver (sin email ni teléfono).
+ */
+const getPublicProfile = async (req, res) => {
+  const targetUid = String(req.params?.uid || '').trim();
+  if (!targetUid || targetUid.length > 128) {
+    return res.status(400).json({ mensaje: 'Jugador inválido.' });
+  }
+  try {
+    const snap = await db.collection('users').doc(targetUid).get();
+    if (!snap.exists) throw new HttpError(404, 'No encontramos a ese jugador.');
+    const d = snap.data() || {};
+    const pick = (value, max = 60) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null);
+    const teamsSnap = await db.collection('teams').where('members', 'array-contains', targetUid).limit(10).get();
+    return res.status(200).json({
+      uid: targetUid,
+      nombre: pick(d.nombre, 40) || 'Jugador',
+      edad: typeof d.edad === 'number' ? d.edad : null,
+      posicion: pick(d.posicion),
+      piernaHabil: pick(d.piernaHabil, 20),
+      nivel: pick(d.nivel, 20),
+      zona: pick(d.zona, 40),
+      descripcion: pick(d.descripcion, 240),
+      photoUrl: pick(d.photoUrl, 600),
+      avatar: pick(d.avatar, 20),
+      phoneVerified: d.phoneVerified === true,
+      equipos: teamsSnap.docs.map((t) => t.data()?.name).filter(Boolean),
+    });
+  } catch (error) {
+    return sendError(res, error, 'No se pudo cargar el perfil.');
   }
 };
 
@@ -661,6 +695,7 @@ const leaveTeam = async (req, res) => {
 };
 
 module.exports = {
+  getPublicProfile,
   leaveTeam,
   listTeams,
   createTeam,

@@ -16,6 +16,8 @@ service cloud.firestore {
         'descripcion',
         'piernaHabil',
         'nivel',
+        'zona',
+        'avatar',
         'edad',
         'age',
         'photoUrl',
@@ -28,6 +30,8 @@ service cloud.firestore {
       let d = request.resource.data;
       return (!('piernaHabil' in d) || d.piernaHabil == null || d.piernaHabil in ['Derecha', 'Izquierda', 'Ambas'])
         && (!('nivel' in d) || d.nivel == null || d.nivel in ['Tranqui', 'Intermedio', 'Competitivo'])
+        && (!('zona' in d) || d.zona == null || d.zona in ['Capital', 'Godoy Cruz', 'Guaymallén', 'Las Heras', 'Luján de Cuyo', 'Maipú', 'Lavalle', 'San Martín', 'Rivadavia', 'Junín', 'Santa Rosa', 'La Paz', 'Tunuyán', 'Tupungato', 'San Carlos', 'San Rafael', 'General Alvear', 'Malargüe'])
+        && (!('avatar' in d) || d.avatar == null || d.avatar in ['leon', 'tigre', 'zorro', 'lobo', 'aguila', 'oso', 'panda', 'toro', 'tiburon', 'pulpo', 'pelota', 'guante'])
         && (!('descripcion' in d) || d.descripcion == null || (d.descripcion is string && d.descripcion.size() <= 240));
     }
 
@@ -103,6 +107,12 @@ service cloud.firestore {
         request.auth.uid == resource.data.requesterId ||
         request.auth.uid == resource.data.captainId
       );
+    }
+
+    // Convocatorias a partidos: cada jugador ve solo las suyas; las escribe el backend.
+    match /matchConfirmations/{confirmationId} {
+      allow write: if false;
+      allow read: if isAuthenticated() && request.auth.uid == resource.data.userId;
     }
 
     match /teamJoinRequests/{requestId} {

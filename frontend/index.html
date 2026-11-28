@@ -274,8 +274,8 @@
               </div>
               <div class="utility-tile-content">
                 <span class="utility-tile-kicker">Complejos deportivos</span>
-                <h4>Canchas verificadas</h4>
-                <p>Sedes oficiales en Mendoza: La Cantera, El Cubo, Marista Camp y Mendoza Fútbol.</p>
+                <h4>Canchas aliadas</h4>
+                <p>Mendoza Fútbol, La Cantera y Marista Camp. Elegilas al crear tu partido.</p>
                 <a href="#crear" class="utility-tile-link">
                   <span>Elegir cancha al crear</span>
                   <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
@@ -347,17 +347,17 @@
                 <legend class="form-block-legend">
                   <span class="block-icon">📍</span>
                   <span class="block-title">2. Sede y cancha</span>
-                  <span class="block-desc">Elegí el complejo habilitado para tu encuentro</span>
+                  <span class="block-desc">Elegí una de nuestras canchas aliadas</span>
                 </legend>
 
                 <div id="lugar-partido-wrapper" class="hidden">
                   <div class="form-field-group">
                     <label for="lugar-partido" class="form-label">
-                      Complejo deportivo en Mendoza <span class="pitch-req-star req-star" aria-hidden="true">*</span>
-                      <span class="visually-hidden">(campo obligatorio para Fútbol 7)</span>
+                      Cancha aliada <span class="pitch-req-star req-star" aria-hidden="true">*</span>
+                      <span class="visually-hidden">(obligatoria en Fútbol 7, opcional en Fútbol 5)</span>
                     </label>
                     <select id="lugar-partido" class="form-input" aria-describedby="lugar-partido-detalle error-lugar-partido">
-                      <option value="">Elige una cancha disponible</option>
+                      <option value="">Elegí la cancha</option>
                     </select>
                     <p id="lugar-partido-detalle" class="pitch-detail hidden"></p>
                     <p class="field-error hidden" id="error-lugar-partido" role="alert"></p>
@@ -367,8 +367,8 @@
                 <div id="lugar-partido-f5-notice" class="pitch-notice-box hidden">
                   <div class="notice-icon">ℹ️</div>
                   <div class="notice-body">
-                    <strong>Coordinación previa para Fútbol 5</strong>
-                    <p>Para la modalidad Fútbol 5, confirmaremos la cancha hasta 72 horas antes del encuentro de mutuo acuerdo con el rival.</p>
+                    <strong>En Fútbol 5 la cancha es opcional</strong>
+                    <p>Si todavía no la tenés, dejala sin elegir y la coordinan después entre todos.</p>
                   </div>
                 </div>
               </fieldset>
@@ -754,6 +754,7 @@
                 <span id="profile-position-display" class="pf-tag">Sin posición</span>
                 <span id="profile-foot-display" class="pf-tag hidden"></span>
                 <span id="profile-level-display" class="pf-tag hidden"></span>
+                <span id="profile-zone-display" class="pf-tag hidden"></span>
               </p>
               <p id="profile-description-display" class="pf-bio">Contá cómo jugás para que los capitanes te conozcan.</p>
             </div>
@@ -781,6 +782,24 @@
 
           <form id="profile-extra-form" class="profile-form pf-form">
             <h3>Editar perfil</h3>
+
+            <fieldset class="pf-field">
+              <legend>Avatar <small class="pf-legend-hint">(si no querés subir foto)</small></legend>
+              <div class="pf-chips pf-avatars" role="radiogroup">
+                <label title="leon"><input type="radio" name="pf-avatar" value="leon"><span class="pf-avatar-chip" aria-label="Avatar leon">🦁</span></label>
+                <label title="tigre"><input type="radio" name="pf-avatar" value="tigre"><span class="pf-avatar-chip" aria-label="Avatar tigre">🐯</span></label>
+                <label title="zorro"><input type="radio" name="pf-avatar" value="zorro"><span class="pf-avatar-chip" aria-label="Avatar zorro">🦊</span></label>
+                <label title="lobo"><input type="radio" name="pf-avatar" value="lobo"><span class="pf-avatar-chip" aria-label="Avatar lobo">🐺</span></label>
+                <label title="aguila"><input type="radio" name="pf-avatar" value="aguila"><span class="pf-avatar-chip" aria-label="Avatar aguila">🦅</span></label>
+                <label title="oso"><input type="radio" name="pf-avatar" value="oso"><span class="pf-avatar-chip" aria-label="Avatar oso">🐻</span></label>
+                <label title="panda"><input type="radio" name="pf-avatar" value="panda"><span class="pf-avatar-chip" aria-label="Avatar panda">🐼</span></label>
+                <label title="toro"><input type="radio" name="pf-avatar" value="toro"><span class="pf-avatar-chip" aria-label="Avatar toro">🐂</span></label>
+                <label title="tiburon"><input type="radio" name="pf-avatar" value="tiburon"><span class="pf-avatar-chip" aria-label="Avatar tiburon">🦈</span></label>
+                <label title="pulpo"><input type="radio" name="pf-avatar" value="pulpo"><span class="pf-avatar-chip" aria-label="Avatar pulpo">🐙</span></label>
+                <label title="pelota"><input type="radio" name="pf-avatar" value="pelota"><span class="pf-avatar-chip" aria-label="Avatar pelota">⚽</span></label>
+                <label title="guante"><input type="radio" name="pf-avatar" value="guante"><span class="pf-avatar-chip" aria-label="Avatar guante">🧤</span></label>
+              </div>
+            </fieldset>
 
             <fieldset class="pf-field">
               <legend>Posición</legend>
@@ -823,6 +842,30 @@
               <div class="form-field pf-age">
                 <label for="profile-age">Edad</label>
                 <input type="number" id="profile-age" min="10" max="90" inputmode="numeric" placeholder="Ej: 24">
+              </div>
+              <div class="form-field pf-zone">
+                <label for="profile-zone">Zona donde vivís</label>
+                <select id="profile-zone" class="form-input">
+                  <option value="">Elegí tu zona</option>
+                  <option value="Capital">Capital</option>
+                  <option value="Godoy Cruz">Godoy Cruz</option>
+                  <option value="Guaymallén">Guaymallén</option>
+                  <option value="Las Heras">Las Heras</option>
+                  <option value="Luján de Cuyo">Luján de Cuyo</option>
+                  <option value="Maipú">Maipú</option>
+                  <option value="Lavalle">Lavalle</option>
+                  <option value="San Martín">San Martín</option>
+                  <option value="Rivadavia">Rivadavia</option>
+                  <option value="Junín">Junín</option>
+                  <option value="Santa Rosa">Santa Rosa</option>
+                  <option value="La Paz">La Paz</option>
+                  <option value="Tunuyán">Tunuyán</option>
+                  <option value="Tupungato">Tupungato</option>
+                  <option value="San Carlos">San Carlos</option>
+                  <option value="San Rafael">San Rafael</option>
+                  <option value="General Alvear">General Alvear</option>
+                  <option value="Malargüe">Malargüe</option>
+                </select>
               </div>
             </div>
 
@@ -884,6 +927,10 @@
           </div>
           <div class="notifications-wrapper">
             <div class="notifications-column">
+              <h3>Te convocaron a jugar</h3>
+              <div id="callups-list"></div>
+            </div>
+            <div class="notifications-column">
               <h3>Invitaciones a equipos</h3>
               <div id="invitaciones-list">
                 <p>Cargando invitaciones...</p>
@@ -903,6 +950,14 @@
             </div>
           </div>
   </aside>
+  <div id="player-modal" class="player-modal hidden" role="dialog" aria-modal="true" aria-labelledby="player-modal-name">
+    <div class="player-modal-card">
+      <button type="button" id="player-modal-close" class="btn-secondary player-modal-close" aria-label="Cerrar perfil">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+      <div id="player-modal-body"></div>
+    </div>
+  </div>
   <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Navegación principal">
     <a href="#explorar" class="bottom-nav-link" data-section="explorar">
       <span class="material-symbols-outlined" aria-hidden="true">home</span><span>Inicio</span>

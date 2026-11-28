@@ -70,6 +70,20 @@ async function main() {
     await assertFails(
       aliceDb.collection('users').doc('alice').update({ nivel: 'Leyenda absoluta' })
     );
+    await assertSucceeds(
+      aliceDb.collection('users').doc('alice').update({ zona: 'Godoy Cruz', avatar: 'tigre' })
+    );
+    await assertFails(
+      aliceDb.collection('users').doc('alice').update({ avatar: 'dragon-dorado' })
+    );
+
+    // Convocatorias: cada uno lee solo las suyas y nadie las escribe desde el cliente.
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().collection('matchConfirmations').doc('m_alice').set({ userId: 'alice', status: 'pending' });
+    });
+    await assertSucceeds(aliceDb.collection('matchConfirmations').doc('m_alice').get());
+    await assertFails(bobDb.collection('matchConfirmations').doc('m_alice').get());
+    await assertFails(aliceDb.collection('matchConfirmations').doc('m_alice').update({ status: 'accepted' }));
 
     // No puede modificar un campo protegido como nombre.
     await assertFails(

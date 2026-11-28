@@ -284,6 +284,90 @@ const buildTeamShieldPlaceholder = (name, color) => {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 };
 
+// Avatares genéricos (animales y cosas de fútbol) para quien no sube foto.
+const PLAYER_AVATARS = { leon: "🦁", tigre: "🐯", zorro: "🦊", lobo: "🐺", aguila: "🦅", oso: "🐻", panda: "🐼", toro: "🐂", tiburon: "🦈", pulpo: "🐙", pelota: "⚽", guante: "🧤" };
+const AVATAR_COLORS = ["#10b981", "#3b82f6", "#f59e0b", "#ef4444", "#8b5cf6", "#14b8a6"];
+const buildAvatarSrc = (avatarId) => {
+  const emoji = PLAYER_AVATARS[avatarId];
+  if (!emoji) return null;
+  const color = AVATAR_COLORS[Object.keys(PLAYER_AVATARS).indexOf(avatarId) % AVATAR_COLORS.length];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"><circle cx="80" cy="80" r="80" fill="${color}"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-size="84">${emoji}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+};
+
+// Foto del jugador > avatar elegido > iniciales.
+const playerImageSrc = (player) => {
+  if (typeof player?.photoUrl === "string" && player.photoUrl.trim()) return player.photoUrl;
+  return buildAvatarSrc(player?.avatar) || buildTeamShieldPlaceholder(player?.nombre || "Jugador", "#10b981");
+};
+
+let currentUserAvatar = null;
+
+// Nombre de jugador tocable: abre su perfil público.
+const playerLink = (uid, name) => {
+  const label = escapeHtml(name || "Jugador");
+  if (!uid || typeof uid !== "string") return label;
+  return `<button type="button" class="btn-secondary player-link" data-player-uid="${escapeHtml(uid)}">${label}</button>`;
+};
+
+const closePlayerProfile = () => {
+  const modal = byId("player-modal");
+  if (!modal || modal.classList.contains("hidden")) return;
+  modal.classList.add("hidden");
+  playerProfileOpener?.focus?.();
+};
+let playerProfileOpener = null;
+
+const openPlayerProfile = async (uid, opener) => {
+  const modal = byId("player-modal");
+  const body = byId("player-modal-body");
+  if (!modal || !body || !uid) return;
+  playerProfileOpener = opener || null;
+  body.innerHTML = '<p class="player-modal-loading">Cargando perfil...</p>';
+  modal.classList.remove("hidden");
+  byId("player-modal-close")?.focus();
+  try {
+    const p = await callApiWithRetry(`/equipos/players/${encodeURIComponent(uid)}`);
+    const tags = [
+      p.posicion,
+      p.piernaHabil ? `Pierna ${p.piernaHabil.toLowerCase()}` : null,
+      p.nivel,
+      p.zona ? `📍 ${p.zona}` : null
+    ].filter(Boolean);
+    body.innerHTML = `
+      <div class="player-modal-head">
+        <img src="${escapeHtml(playerImageSrc(p))}" alt="" class="player-modal-photo">
+        <div>
+          <h3 id="player-modal-name">${escapeHtml(p.nombre)}${p.phoneVerified ? ' <span class="verified-badge">✓ verificado</span>' : ""}</h3>
+          ${typeof p.edad === "number" ? `<p class="player-modal-age">${p.edad} años</p>` : ""}
+        </div>
+      </div>
+      ${tags.length ? `<p class="pf-tags">${tags.map((t) => `<span class="pf-tag">${escapeHtml(t)}</span>`).join("")}</p>` : ""}
+      <p class="pf-bio">${escapeHtml(p.descripcion || "Todavía no contó cómo juega.")}</p>
+      ${Array.isArray(p.equipos) && p.equipos.length
+        ? `<p class="player-modal-teams"><strong>Equipos:</strong> ${p.equipos.map(escapeHtml).join(", ")}</p>`
+        : ""}`;
+  } catch (error) {
+    body.innerHTML = `<p class="player-modal-loading">${escapeHtml(error?.data?.mensaje || "No se pudo cargar el perfil.")}</p>`;
+  }
+};
+
+const setupPlayerProfiles = () => {
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest("[data-player-uid]");
+    if (link) {
+      event.preventDefault();
+      openPlayerProfile(link.dataset.playerUid, link);
+      return;
+    }
+    if (event.target.id === "player-modal") closePlayerProfile();
+  });
+  byId("player-modal-close")?.addEventListener("click", closePlayerProfile);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closePlayerProfile();
+  });
+};
+
 const sanitizeFileName = (name = "") => {
   if (!name) return `archivo-${Date.now()}`;
   return name
@@ -318,7 +402,7 @@ const updateProfilePhotoPreview = (url) => {
   const hasName = currentUserName && currentUserName !== "-";
   const source = typeof url === "string" && url.trim()
     ? url
-    : hasName ? buildTeamShieldPlaceholder(currentUserName, "#10b981") : defaultProfilePhotoSrc;
+    : buildAvatarSrc(currentUserAvatar) || (hasName ? buildTeamShieldPlaceholder(currentUserName, "#10b981") : defaultProfilePhotoSrc);
   if (source) {
     dom.profilePhotoPreview.src = source;
     dom.profilePhotoPreview.alt =
@@ -888,7 +972,7 @@ const setupNotifPanel = () => {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeNotifPanel();
   });
-  const lists = ["invitaciones-list", "join-requests-list", "individual-requests-list"].map(byId).filter(Boolean);
+  const lists = ["callups-list", "invitaciones-list", "join-requests-list", "individual-requests-list"].map(byId).filter(Boolean);
   const observer = new MutationObserver(updateNotifCount);
   lists.forEach((list) => observer.observe(list, { childList: true, subtree: true }));
   updateNotifCount();
@@ -922,6 +1006,7 @@ const updateProfileCard = (profile = {}) => {
   };
   if ("piernaHabil" in profile) setTag("profile-foot-display", profile.piernaHabil ? `Pierna ${profile.piernaHabil.toLowerCase()}` : "");
   if ("nivel" in profile) setTag("profile-level-display", profile.nivel || "");
+  if ("zona" in profile) setTag("profile-zone-display", profile.zona ? `📍 ${profile.zona}` : "");
   if (dom.profileDescriptionDisplay)
     dom.profileDescriptionDisplay.textContent =
       profile.descripcion || "Contá cómo jugás para que los capitanes te conozcan.";
@@ -972,6 +1057,56 @@ const enforceAdminPhoneBypass = () => {
 
 const setPhoneGateState = (unlocked) => {
   dom.phoneBlocker?.classList.toggle("hidden", Boolean(unlocked));
+};
+
+// Convocatorias: "¿Podés jugar?" cuando tu equipo arma o se suma a un partido.
+const subscribeCallUps = () => {
+  const list = byId("callups-list");
+  if (!list || !currentUserId || !db) return;
+  const callUpsQuery = query(
+    collection(db, "matchConfirmations"),
+    where("userId", "==", currentUserId),
+    where("status", "==", "pending")
+  );
+  const unsubscribe = onSnapshot(
+    callUpsQuery,
+    (snapshot) => {
+      const items = [];
+      snapshot.forEach((docSnap) => items.push({ id: docSnap.id, ...docSnap.data() }));
+      list.innerHTML = items
+        .map((c) => {
+          const dateLabel = c.dateTime ? formatMatchDateTimeDisplay(c.dateTime).formatted : "Fecha a confirmar";
+          return `
+            <div class="join-request-card callup-card">
+              <h4>${escapeHtml(c.organizerName || "Tu capitán")} armó un partido con ${escapeHtml(c.teamName || "tu equipo")}</h4>
+              <p class="form-hint">${escapeHtml(c.modality || "Fútbol")} · ${escapeHtml(dateLabel)} · ${escapeHtml(c.locationName || "Cancha a coordinar")}</p>
+              <p><strong>¿Podés jugar?</strong></p>
+              <div class="join-request-actions">
+                <button type="button" class="btn-primary btn-callup" data-match-id="${escapeHtml(c.matchId)}" data-response="accepted">Voy ✓</button>
+                <button type="button" class="btn-secondary btn-callup" data-match-id="${escapeHtml(c.matchId)}" data-response="declined">No puedo</button>
+              </div>
+            </div>`;
+        })
+        .join("");
+      list.querySelectorAll(".btn-callup").forEach((button) => {
+        button.addEventListener("click", async () => {
+          list.querySelectorAll(".btn-callup").forEach((b) => { b.disabled = true; });
+          try {
+            const result = await callApiWithRetry("/partidos/confirm", {
+              method: "POST",
+              body: { matchId: button.dataset.matchId, response: button.dataset.response }
+            });
+            showGlobalMessage(result?.mensaje || "Respuesta enviada.", "exito");
+          } catch (error) {
+            showGlobalMessage(error?.data?.mensaje || "No se pudo enviar tu respuesta.", "error");
+            list.querySelectorAll(".btn-callup").forEach((b) => { b.disabled = false; });
+          }
+        });
+      });
+    },
+    (error) => console.error("Error al cargar convocatorias:", error)
+  );
+  realtimeUnsubs.add(unsubscribe);
 };
 
 const cleanupRealtime = () => {
@@ -1128,7 +1263,7 @@ const prefetchPitchOptions = () => {
 const renderPitchOptions = () => {
   if (!dom.pitchSelect) return;
   const selected = dom.pitchSelect.value;
-  dom.pitchSelect.innerHTML = '<option value="">Elige una cancha disponible</option>';
+  dom.pitchSelect.innerHTML = '<option value="">Elegí la cancha</option>';
   if (!pitchOptions.length) {
     const emptyOption = document.createElement("option");
     emptyOption.value = "";
@@ -1144,7 +1279,7 @@ const renderPitchOptions = () => {
     const formattedPrice = pitch.price?.toLocaleString
       ? pitch.price.toLocaleString("es-AR")
       : String(pitch.price);
-    option.textContent = `${pitch.name} - $${formattedPrice}`;
+    option.textContent = `${pitch.name} · $${formattedPrice} por jugador`;
     dom.pitchSelect.appendChild(option);
   });
   if (selected) {
@@ -1266,9 +1401,12 @@ const syncPitchSection = () => {
   const tipoFutbol = dom.crearTipo?.value || "";
   const isF7 = tipoFutbol === "Futbol 7";
   const isF5 = tipoFutbol === "Futbol 5";
-  toggleHidden(dom.pitchWrapper, !isF7);
+  toggleHidden(dom.pitchWrapper, !isF7 && !isF5);
   toggleHidden(dom.lugarF5Notice, !isF5);
-  if (!isF7) {
+  document.querySelector(".pitch-req-star")?.classList.toggle("hidden", !isF7);
+  if (isF5) {
+    ensurePitchOptionsRendered();
+  } else if (!isF7) {
     if (dom.pitchSelect) {
       dom.pitchSelect.value = "";
       dom.pitchSelect.disabled = false;
@@ -1322,7 +1460,8 @@ const handleCreateMatch = async () => {
   }
 
   let location = null;
-  if (tipoFutbol === "Futbol 7") {
+  // Cancha: obligatoria en Fútbol 7; en Fútbol 5 se usa si la eligieron.
+  if (tipoFutbol === "Futbol 7" || (tipoFutbol === "Futbol 5" && dom.pitchSelect?.value)) {
     const pitchId = dom.pitchSelect?.value;
     if (!pitchId) {
       showFieldError(dom.errorLugarPartido, dom.pitchSelect, "Seleccioná una cancha para Fútbol 7.");
@@ -1665,7 +1804,7 @@ const updateCanchaFilterOptions = (matches) => {
   matches.forEach(m => {
     if (m.location?.name) uniqueCanchas.add(m.location.name);
   });
-  const verifiedPitches = ["La Cantera", "El Cubo", "Marista Camp", "Mendoza Fútbol"];
+  const verifiedPitches = ["Mendoza Fútbol", "La Cantera", "Marista Camp"];
   verifiedPitches.forEach(p => uniqueCanchas.add(p));
 
   const sorted = Array.from(uniqueCanchas).sort();
@@ -2114,7 +2253,7 @@ const subscribeUserMatches = () => {
         const ageLabel = typeof p.age === "number" ? ` (${p.age} años)` : "";
         const phone = includePhones ? extractPhoneFromRecord(p) : "";
         const phoneLabel = includePhones ? ` - ${phone ? formatPhoneLink(phone) : "Sin teléfono"}` : "";
-        return `${escapeHtml(p.name || "Jugador")}${ageLabel}${phoneLabel}`;
+        return `${playerLink(p.userId, p.name || "Jugador")}${ageLabel}${phoneLabel}`;
       })
       .join(", ");
     return `<p>Individuales confirmados: ${items}</p>`;
@@ -2739,7 +2878,7 @@ const renderTeamDirectoryCard = (team, options = {}) => {
   const name = escapeHtml(team?.name || "Equipo");
   const memberNames =
     Array.isArray(team?.memberNames) && team.memberNames.length
-      ? `<div class="team-member-names"><strong>Plantel:</strong> ${team.memberNames.map(escapeHtml).join(", ")}</div>`
+      ? `<div class="team-member-names"><strong>Plantel:</strong> ${team.memberNames.map((n, i) => playerLink(team.members?.[i], n)).join(", ")}</div>`
       : "";
   const { canRequestJoin = false, isOwner = false, isMember = false } = options;
 
@@ -2851,7 +2990,8 @@ const loadUserTeamsForProfile = async (force = false) => {
   if (profileList) {
     profileList.innerHTML = teams
       .map((team) => {
-        const members = (team.memberNames || []).map((name) => `<li>${escapeHtml(name)}</li>`).join("");
+        // shortcut: members y memberNames se agregan/quitan juntos, así que el índice coincide; si un nombre se repitiera podría correrse.
+        const members = (team.memberNames || []).map((name, idx) => `<li>${playerLink(team.members?.[idx], name)}</li>`).join("");
         const shieldUrl = escapeHtml(getTeamShieldUrl(team));
         const teamName = escapeHtml(team.name || "Equipo");
         const colorLabel =
@@ -2891,7 +3031,8 @@ const loadUserTeamsForProfile = async (force = false) => {
         const accent = formatTeamColor(team.jerseyColor) || "#10b981";
         const shieldUrl = escapeHtml(getTeamShieldUrl(team));
         const teamName = escapeHtml(team.name || "Equipo");
-        const members = (team.memberNames || []).map((name) => `<li>${escapeHtml(name)}</li>`).join("");
+        // shortcut: members y memberNames se agregan/quitan juntos, así que el índice coincide; si un nombre se repitiera podría correrse.
+        const members = (team.memberNames || []).map((name, idx) => `<li>${playerLink(team.members?.[idx], name)}</li>`).join("");
         const roleBadge = isOwner
           ? '<span class="team-role-pill role-captain">👑 Sos Capitán</span>'
           : '<span class="team-role-pill role-member">👤 Miembro</span>';
@@ -3309,7 +3450,7 @@ const subscribeJoinRequests = () => {
       const buildRequestItemHtml = (request) => `
         <div class="join-request-card">
           <div class="join-request-main">
-            <h4>${escapeHtml(request.userName || "Jugador")} quiere unirse a ${escapeHtml(request.teamName)}</h4>
+            <h4>${playerLink(request.userId, request.userName || "Jugador")} quiere unirse a ${escapeHtml(request.teamName)}</h4>
             <div class="join-request-message">"${escapeHtml(request.message || "Sin mensaje adjunto")}"</div>
           </div>
           <div class="join-request-actions">
@@ -3401,7 +3542,7 @@ const subscribeIndividualRequests = () => {
             : "";
           return `
             <div class="join-request-card">
-              <h4>${escapeHtml(request.requesterName || "Jugador")} quiere sumarse a tu partido${request.requesterPhoneVerified ? ' <span class="verified-badge" title="Teléfono verificado">✓ verificado</span>' : ""}</h4>
+              <h4>${playerLink(request.requesterId, request.requesterName || "Jugador")} quiere sumarse a tu partido${request.requesterPhoneVerified ? ' <span class="verified-badge" title="Teléfono verificado">✓ verificado</span>' : ""}</h4>
               ${[request.requesterPosition, request.requesterLevel, typeof request.requesterAge === "number" ? `${request.requesterAge} años` : ""].filter(Boolean).length
                 ? `<p class="request-player-tags">${[request.requesterPosition, request.requesterLevel, typeof request.requesterAge === "number" ? `${request.requesterAge} años` : ""].filter(Boolean).map((t) => `<span class="pf-tag">${escapeHtml(t)}</span>`).join("")}</p>`
                 : ""}
@@ -3465,6 +3606,7 @@ const loadAllData = async (force = false) => {
   subscribeAvailableMatches();
   subscribeUserMatches();
   subscribeInvitations();
+  subscribeCallUps();
   subscribeJoinRequests();
   subscribeIndividualRequests();
   if (isAdminUser) {
@@ -3479,6 +3621,7 @@ const refreshProfile = async () => {
     const profile = await callApiWithRetry("/auth/profile");
     currentUserName = profile?.nombre || currentUserName;
     currentUserPendingPhone = profile?.pendingPhoneNumber || null;
+    currentUserAvatar = profile?.avatar || null;
     const isAdmin = isAdminUser;
     currentUserPhone = isAdmin
       ? ADMIN_AUTO_PHONE
@@ -3496,6 +3639,7 @@ const refreshProfile = async () => {
       descripcion: profile?.descripcion,
       piernaHabil: profile?.piernaHabil || null,
       nivel: profile?.nivel || null,
+      zona: profile?.zona || null,
       photoUrl: currentUserPhotoUrl
     });
     syncProfileChips(profile || {});
@@ -3521,6 +3665,9 @@ const syncProfileChips = (profile) => {
   mark("pf-position", profile.posicion);
   mark("pf-foot", profile.piernaHabil);
   mark("pf-level", profile.nivel);
+  mark("pf-avatar", profile.avatar);
+  const zone = byId("profile-zone");
+  if (zone) zone.value = profile.zona || "";
   updateDescriptionCounter();
 };
 
@@ -3566,20 +3713,28 @@ const saveProfileExtras = async (event) => {
       descripcion: description || null,
       piernaHabil: checked("pf-foot"),
       nivel: checked("pf-level"),
+      zona: byId("profile-zone")?.value || null,
+      avatar: checked("pf-avatar"),
       edad: age,
       age,
       updatedAt: Date.now()
     };
+    // Elegir un avatar nuevo reemplaza la foto subida.
+    if (updates.avatar && updates.avatar !== currentUserAvatar) updates.photoUrl = null;
     await Promise.all([
       setDoc(doc(db, "usuarios", currentUserId), updates, { merge: true }),
       setDoc(doc(db, "users", currentUserId), updates, { merge: true })
     ]);
+    currentUserAvatar = updates.avatar;
+    if (updates.photoUrl === null) currentUserPhotoUrl = null;
     currentUserAge = age;
     updateProfileCard({
       posicion: position,
       descripcion: description,
       piernaHabil: updates.piernaHabil,
       nivel: updates.nivel,
+      zona: updates.zona,
+      photoUrl: currentUserPhotoUrl,
       nombre: currentUserName,
       edad: age
     });
@@ -4257,6 +4412,8 @@ const ensureTeamDetails = async (teamIds = []) => {
 const isUserAlreadyInMatch = (match) => {
   if (!match || !currentUserId) return false;
   if (match.teamA?.captainId === currentUserId || match.teamB?.captainId === currentUserId) return true;
+  if ([match.teamA, match.teamB].some((t) => Array.isArray(t?.confirmedIds) && t.confirmedIds.includes(currentUserId))) return true;
+  if ((userTeamsCache || []).some((t) => t.id && (t.id === match.teamA?.id || t.id === match.teamB?.id))) return true;
   const matchTeams = [match.teamA, match.teamB];
   const checkTeam = (team) => {
     if (!team) return false;
@@ -4830,6 +4987,7 @@ const initApp = () => {
   setupTeamModals();
   setupProfileForm();
   setupCardActions();
+  setupPlayerProfiles();
   setupProfileChips();
   setupNotifPanel();
   setupUsernameCheck();
