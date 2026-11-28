@@ -42,13 +42,6 @@
           <h1>MI<br>POTRERO</h1>
         </div>
 
-        <div id="phone-verification-blocker" class="phone-blocker hidden" aria-live="assertive">
-          <div class="phone-blocker-content">
-            <h3>Verificá tu teléfono</h3>
-            <p>Necesitamos confirmar tu número para habilitar todas las funciones de Mi Potrero.</p>
-            <button type="button" class="btn-secundario" id="phone-blocker-open">Verificar ahora</button>
-          </div>
-        </div>
         <p class="subtitulo">La red social del fútbol</p>
         <p class="sidebar-claim">Gestioná turnos, invitaciones y pagos desde un solo panel, estés donde estés.</p>
         <nav class="sidebar-nav" aria-label="Navegación principal">
@@ -96,6 +89,13 @@
             <span class="nav-label">Cerrar sesión</span>
           </button>
         </nav>
+        <div id="phone-verification-blocker" class="phone-blocker hidden" aria-live="polite">
+          <div class="phone-blocker-content">
+            <h3>Verificá tu teléfono (opcional)</h3>
+            <p>No es obligatorio para jugar. Le da confianza al capitán y te ayuda a recuperar tu cuenta.</p>
+            <button type="button" class="btn-secundario" id="phone-blocker-open">Verificar ahora</button>
+          </div>
+        </div>
         <div class="imagen-portada" aria-hidden="true">
           <img class="imagen-portada-img" src="https://i.imgur.com/bMT1rDc.jpeg" alt="Logo" loading="lazy">
         </div>
@@ -114,7 +114,8 @@
         <form id="register-form" class="auth-form">
           <h2>Registro</h2>
           <label for="reg-nombre" class="visually-hidden">Nombre de usuario</label>
-          <input type="text" id="reg-nombre" placeholder="Nombre de usuario (único)" autocomplete="username" maxlength="40" required>
+          <input type="text" id="reg-nombre" placeholder="Nombre de usuario (único)" autocomplete="username" maxlength="24" required aria-describedby="reg-nombre-hint">
+          <small id="reg-nombre-hint" class="name-hint" aria-live="polite"></small>
           <label for="reg-email" class="visually-hidden">Correo electrónico</label>
           <input type="email" id="reg-email" placeholder="Correo electrónico" autocomplete="email" required>
           <label for="reg-phone" class="visually-hidden">Número de teléfono</label>
@@ -162,6 +163,10 @@
             </div>
             <h2 class="explorar-greeting">¡Hola, <span id="explorar-user-name">Jugador</span>!</h2>
             <p class="explorar-lead">¿Con ganas de jugar? Elegí un partido y sumate.</p>
+            <div id="email-verify-notice" class="soft-notice hidden" role="status">
+              <span>📧 Confirmá tu email con el link que te mandamos.</span>
+              <button type="button" id="btn-resend-verification" class="btn-secondary soft-notice-action">Reenviar</button>
+            </div>
           </div>
 
           <!-- Lo primero que busca un jugador: partidos con lugar -->
@@ -201,11 +206,11 @@
                 <div class="action-card-icon-box">
                   <span class="material-symbols-outlined" aria-hidden="true">add_circle</span>
                 </div>
-                <span class="action-card-pill">Para capitanes</span>
+                <span class="action-card-pill">Con o sin equipo</span>
               </div>
               <div class="action-card-body">
                 <h3>Crear un partido</h3>
-                <p>Elegí día, horario y cancha en complejos habilitados. Invitá a tu rival o dejá los cupos abiertos.</p>
+                <p>Armá un partido abierto para jugadores sueltos o buscá rival para tu equipo.</p>
               </div>
               <div class="action-card-footer">
                 <a href="#crear" class="btn btn-secundario w-100">
@@ -303,13 +308,13 @@
 
                 <div class="form-field-group">
                   <label for="crearPartidoConEquipo" class="form-label">
-                    Equipo organizador <span class="req-star" aria-hidden="true">*</span>
+                    ¿Con qué organizás? <span class="req-star" aria-hidden="true">*</span>
                     <span class="visually-hidden">(campo obligatorio)</span>
                   </label>
                   <select id="crearPartidoConEquipo" class="form-input" required aria-required="true" aria-describedby="hint-crear-equipo error-crear-equipo">
-                    <option value="">Selecciona tu equipo</option>
+                    <option value="">Elegí cómo organizás</option>
                   </select>
-                  <p class="field-hint" id="hint-crear-equipo">Debés ser capitán o integrante registrado de tu equipo.</p>
+                  <p class="field-hint" id="hint-crear-equipo">Sin equipo: vos organizás y se suman jugadores sueltos. Con equipo: buscás rival.</p>
                   <p class="field-error hidden" id="error-crear-equipo" role="alert"></p>
                 </div>
 

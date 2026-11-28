@@ -61,6 +61,35 @@ const hasPhoneConflict = async (normalizedPhone, excludeUid = null) => {
   return conflicts;
 };
 
+// Nombre de usuario: 3 a 24 caracteres, letras (con tildes), números, espacio, punto, guion o guion bajo.
+const normalizeUsername = (value) => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '');
+const isValidUsername = (name) => /^[\p{L}\p{N} ._-]{3,24}$/u.test(name);
+
+// Busca el nombre en la reserva (usernames) y en perfiles viejos que no tienen reserva.
+const isUsernameTaken = async (name) => {
+  const lower = name.toLowerCase();
+  const [reserved, legacyLower, usersLower] = await Promise.all([
+    db.collection('usernames').doc(lower).get(),
+    db.collection(COLLECTIONS.USUARIOS).where('nombreLower', '==', lower).limit(1).get(),
+    db.collection(COLLECTIONS.USERS).where('nombreLower', '==', lower).limit(1).get(),
+  ]);
+  return reserved.exists || !legacyLower.empty || !usersLower.empty;
+};
+
+const checkUsernamePublic = async (req, res) => {
+  const name = normalizeUsername(req.body?.nombre);
+  if (!isValidUsername(name)) {
+    return res.status(200).json({ disponible: false, motivo: 'Usá entre 3 y 24 letras o números.' });
+  }
+  try {
+    const taken = await isUsernameTaken(name);
+    return res.status(200).json(taken ? { disponible: false, motivo: 'Ese nombre ya está en uso.' } : { disponible: true });
+  } catch (error) {
+    console.error('Error al verificar nombre:', error);
+    return res.status(500).json({ mensaje: 'No se pudo verificar el nombre.' });
+  }
+};
+
 const syncUserPhoneData = async (uid, data) => {
   await Promise.all([
     setDocument(COLLECTIONS.USUARIOS, uid, data),
@@ -106,33 +135,46 @@ const registerUser = async (req, res) => {
     });
   }
 
-  try {
-    const normalizedNombre = nombre.trim();
-    const nombreLower = normalizedNombre.toLowerCase();
+  const normalizedNombre = normalizeUsername(nombre);
+  if (!isValidUsername(normalizedNombre)) {
+    return res.status(400).json({ mensaje: 'El nombre de usuario debe tener entre 3 y 24 letras o números.' });
+  }
+  const nombreLower = normalizedNombre.toLowerCase();
+  const usernameRef = db.collection('usernames').doc(nombreLower);
+  let reserved = false;
 
-    const [nameLowerDup, nameExactDup, phoneInUse] = await Promise.all([
-      findDocuments(COLLECTIONS.USUARIOS, [['nombreLower', '==', nombreLower]]),
-      findDocuments(COLLECTIONS.USUARIOS, [['nombre', '==', normalizedNombre]]),
+  try {
+    const [nameTaken, phoneInUse] = await Promise.all([
+      isUsernameTaken(normalizedNombre),
       hasPhoneConflict(normalizedPhone),
     ]);
 
-    if ((nameLowerDup || []).length > 0 || (nameExactDup || []).length > 0) {
+    if (nameTaken) {
       return res
         .status(409)
-        .json({ mensaje: 'El nombre de usuario ya esta en uso. Elige otro.' });
+        .json({ mensaje: 'El nombre de usuario ya está en uso. Elegí otro.' });
     }
 
     if (phoneInUse) {
       return res
         .status(409)
-        .json({ mensaje: 'Ese numero de telefono ya esta asociado a otra cuenta.' });
+        .json({ mensaje: 'Ese número de teléfono ya está asociado a otra cuenta.' });
+    }
+
+    // create() falla si ya existe: evita que dos personas registren el mismo nombre a la vez.
+    try {
+      await usernameRef.create({ createdAt: FieldValue.serverTimestamp() });
+      reserved = true;
+    } catch (_conflict) {
+      return res.status(409).json({ mensaje: 'El nombre de usuario ya está en uso. Elegí otro.' });
     }
 
     const userRecord = await auth.createUser({
       email,
       password,
-      displayName: nombre,
+      displayName: normalizedNombre,
     });
+    await usernameRef.set({ uid: userRecord.uid }, { merge: true });
 
     const uid = userRecord.uid;
     const timestamp = FieldValue.serverTimestamp();
@@ -175,6 +217,8 @@ const registerUser = async (req, res) => {
     });
   } catch (error) {
     console.error('Error en el registro:', error.message);
+    // Si fallo la creacion de la cuenta, liberar el nombre reservado.
+    if (reserved) await usernameRef.delete().catch(() => {});
     if (error?.code === 'auth/email-already-exists') {
       return res
         .status(409)
@@ -461,6 +505,7 @@ const deleteAccount = async (req, res) => {
     ]);
     const refs = related.flatMap((snap) => snap.docs.map((d) => d.ref));
     refs.push(db.collection(COLLECTIONS.USERS).doc(uid), db.collection(COLLECTIONS.USUARIOS).doc(uid));
+    if (userSnap.data()?.nombreLower) refs.push(db.collection('usernames').doc(userSnap.data().nombreLower));
     for (let i = 0; i < refs.length; i += 400) {
       const batch = db.batch();
       refs.slice(i, i + 400).forEach((ref) => batch.delete(ref));
@@ -493,4 +538,5 @@ module.exports = {
   startPhoneVerification,
   savePushToken,
   deleteAccount,
+  checkUsernamePublic,
 };

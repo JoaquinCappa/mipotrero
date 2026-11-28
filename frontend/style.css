@@ -5320,3 +5320,338 @@ button.quick-match.quick-match-shared {
   flex-shrink: 0;
   accent-color: var(--brand-green);
 }
+
+.verified-badge {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.15);
+  color: #7ce2a6;
+  font-size: 0.72rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+/* Avisos suaves (no bloquean) y ayudas de campos */
+.name-hint {
+  min-height: 1rem;
+  margin-top: -0.6rem;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.name-hint.is-ok {
+  color: #34d399;
+}
+
+.name-hint.is-error {
+  color: #f87171;
+}
+
+.soft-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 12px;
+  background: rgba(59, 130, 246, 0.1);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  color: #bfdbfe;
+  font-size: 0.88rem;
+}
+
+.soft-notice.hidden {
+  display: none;
+}
+
+button.soft-notice-action {
+  flex-shrink: 0;
+  padding: 0.35rem 0.8rem !important;
+  min-height: 0 !important;
+  border-radius: 999px !important;
+  font-size: 0.82rem !important;
+}
+
+/* Partido abierto (sin equipo organizador) */
+.match-open-organizer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0.9rem 0;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  text-align: center;
+}
+
+.match-open-organizer strong {
+  color: var(--text-primary);
+  font-size: 1.05rem;
+}
+
+/* =====================================================================
+   Refinamiento visual (nov 2026): menos cajas, menos brillo, más aire.
+   Va al final para ganarle a los estilos anteriores sin reescribirlos.
+   ===================================================================== */
+:root {
+  --ui-radius: 14px;
+  --ui-radius-sm: 10px;
+  --ui-surface: #0f1d16;
+  --ui-surface-2: #13241b;
+  --ui-line: rgba(255, 255, 255, 0.07);
+  --ui-muted: #9aaba1;
+}
+
+/* Texto con la fuente del sistema (más liviana); Poppins solo en títulos */
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4,
+.explorar-greeting,
+.public-preview h2 {
+  font-family: Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em;
+}
+
+/* Sin el marco claro alrededor de la página */
+main {
+  background: transparent !important;
+}
+
+/* Las secciones dejan de ser cajas dentro de cajas */
+.content-section {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0.5rem 0 1rem !important;
+}
+
+/* Etiquetas sin MAYÚSCULAS espaciadas */
+.action-card-pill,
+.explorar-badge,
+.team-sub,
+.filter-label,
+.capacity-label-text,
+.section-kicker,
+[class*="eyebrow"],
+[class*="kicker"] {
+  text-transform: none !important;
+  letter-spacing: normal !important;
+}
+
+.explorar-badge {
+  display: none !important;
+}
+
+/* Tarjetas planas y suaves */
+.explorar-action-card,
+.match-card,
+.match-panel,
+.my-team-card,
+.team-card,
+.equipo-card,
+.profile-teams-card,
+.empty-state-card,
+.auth-container {
+  background: var(--ui-surface) !important;
+  background-image: none !important;
+  border: 1px solid var(--ui-line) !important;
+  border-radius: var(--ui-radius) !important;
+  box-shadow: none !important;
+}
+
+.explorar-action-card {
+  border-top-width: 1px !important;
+  padding: 1rem !important;
+}
+
+.action-card-icon-box {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: var(--ui-radius-sm) !important;
+}
+
+.explorar-action-card h3 {
+  font-size: 1.05rem !important;
+}
+
+.explorar-action-card p {
+  color: var(--ui-muted) !important;
+  font-size: 0.9rem !important;
+}
+
+/* Botones: sin brillo, esquinas parejas, peso medio */
+button,
+.btn,
+a.btn {
+  box-shadow: none !important;
+  letter-spacing: normal !important;
+  font-weight: 600 !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease !important;
+}
+
+.btn-primary,
+.btn-secondary,
+.btn-secundario,
+.auth-form button[type="submit"],
+.action-card-footer .btn,
+.action-card-footer button {
+  border-radius: 12px !important;
+  min-height: 44px;
+}
+
+.btn-primary:active,
+.auth-form button[type="submit"]:active {
+  opacity: 0.85;
+}
+
+/* Botón del menú: discreto */
+.mobile-menu-toggle {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border-color: var(--ui-line) !important;
+  backdrop-filter: blur(8px);
+}
+
+/* Campos oscuros (los blancos sobre fondo oscuro encandilaban) */
+.auth-form input:not([type="checkbox"]),
+.phone-modal-content input,
+.form-input,
+.filter-select,
+.individual-note {
+  background: #0a1610 !important;
+  color: #f1f5f2 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 12px !important;
+}
+
+.auth-form input::placeholder,
+.phone-modal-content input::placeholder,
+.form-input::placeholder,
+.individual-note::placeholder {
+  color: #7d8f85 !important;
+}
+
+.auth-form input:focus,
+.phone-modal-content input:focus,
+.form-input:focus,
+.filter-select:focus,
+.individual-note:focus {
+  border-color: var(--brand-green) !important;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18) !important;
+  outline: none;
+}
+
+.auth-form {
+  padding: 1.75rem 1.5rem !important;
+  gap: 0.85rem !important;
+}
+
+/* Menú lateral más limpio */
+.sidebar {
+  background: #07110c !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  border-right: 1px solid var(--ui-line) !important;
+}
+
+.sidebar a.nav-link,
+.sidebar .nav-link {
+  border: none !important;
+  background: transparent !important;
+  border-radius: 12px !important;
+  justify-content: flex-start !important;
+  gap: 0.75rem;
+  color: #cfd8d3 !important;
+}
+
+.sidebar a.nav-link:hover {
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+
+.sidebar a.nav-link.active {
+  background: rgba(16, 185, 129, 0.12) !important;
+  color: #ffffff !important;
+}
+
+.sidebar-claim {
+  display: none !important;
+}
+
+/* Tarjeta de partido: jerarquía más clara */
+.match-teams-versus,
+.match-open-organizer,
+.join-box {
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px solid var(--ui-line) !important;
+  border-radius: 12px !important;
+}
+
+.match-badge,
+.badge-relative,
+.match-price-badge {
+  border-radius: 999px !important;
+  font-weight: 600 !important;
+}
+
+/* Pestañas (Disponibles / Mis partidos, etc.): activa clara, inactiva tranquila */
+.matches-tabs button,
+.teams-tabs button,
+[role="tab"] {
+  border-radius: 999px !important;
+}
+
+/* Aviso de teléfono: tarjeta chica al pie del menú (antes tapaba todo el menú y no se podía navegar) */
+.phone-blocker {
+  position: static !important;
+  inset: auto !important;
+  background: transparent !important;
+  padding: 0 !important;
+  margin: 1rem 0 0;
+  z-index: auto !important;
+}
+
+.phone-blocker-content {
+  max-width: none !important;
+  padding: 0.9rem !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid var(--ui-line) !important;
+  box-shadow: none !important;
+  text-align: left !important;
+  gap: 0.4rem !important;
+}
+
+.phone-blocker-content h3 {
+  font-size: 0.95rem !important;
+  margin: 0 !important;
+}
+
+.phone-blocker-content p {
+  font-size: 0.82rem !important;
+  margin: 0 !important;
+  color: var(--ui-muted) !important;
+}
+
+.phone-blocker-content button {
+  min-height: 36px !important;
+  font-size: 0.85rem !important;
+}
+
+.sidebar .nav-label {
+  flex: 1;
+  text-align: left !important;
+}
+
+/* La lista de partidos no necesita otra caja alrededor */
+.match-panel {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+}

@@ -5,6 +5,7 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   sendPasswordResetEmail,
+  sendEmailVerification,
   connectAuthEmulator,
   onAuthStateChanged,
   signOut,
@@ -898,18 +899,6 @@ const enforceAdminPhoneBypass = () => {
   }
 };
 
-// Lo que el usuario quería hacer cuando le pedimos el teléfono: se retoma solo al verificar.
-let afterPhoneVerified = null;
-
-const requireVerifiedPhone = (message = "Verifica tu telefono para continuar.", retry = null) => {
-  if (isAdminUser) return true;
-  if (currentUserPhone) return true;
-  afterPhoneVerified = retry;
-  showGlobalMessage(message, "info");
-  openPhoneModal();
-  return false;
-};
-
 const setPhoneGateState = (unlocked) => {
   dom.phoneBlocker?.classList.toggle("hidden", Boolean(unlocked));
 };
@@ -966,10 +955,13 @@ const ensureUserTeams = async (force = false) => {
 const loadTeamsForCreation = async (force = false) => {
   const select = dom.crearTeamSelect;
   if (!select || !currentUserId) return;
-  select.innerHTML = '<option value="">Selecciona tu equipo</option>';
+  select.innerHTML = `
+    <option value="">Elegí cómo organizás</option>
+    <option value="__open__">Sin equipo: partido abierto (se suman jugadores sueltos)</option>`;
   const teams = await ensureUserTeams(force);
+  // Sin equipos, lo más rápido es el partido abierto: queda elegido.
   if (!teams.length) {
-    select.innerHTML = '<option value="" disabled>Debes crear un equipo primero</option>';
+    select.value = "__open__";
     return;
   }
   teams.forEach((team) => {
@@ -1240,7 +1232,7 @@ const handleCreateMatch = async () => {
 
   let hasErrors = false;
   if (!teamId) {
-    showFieldError(dom.errorCrearEquipo, dom.crearTeamSelect, "Seleccioná el equipo organizador.");
+    showFieldError(dom.errorCrearEquipo, dom.crearTeamSelect, "Elegí tu equipo o partido abierto.");
     hasErrors = true;
   }
   if (!tipoFutbol) {
@@ -1294,7 +1286,7 @@ const handleCreateMatch = async () => {
       dom.btnCrear.disabled = true;
       dom.btnCrear.innerHTML = '<span class="loading-spinner-sm" aria-hidden="true"></span> Creando partido...';
     }
-    const body = { teamId, dateTime, tipoFutbol };
+    const body = teamId === "__open__" ? { open: true, dateTime, tipoFutbol } : { teamId, dateTime, tipoFutbol };
     if (location) body.location = location;
     const result = await callApiWithRetry("/partidos", {
       method: "POST",
@@ -1323,7 +1315,6 @@ const handleJoinMatch = async (matchId, teamId) => {
     showGlobalMessage("Modo administrador: no puedes unirte a partidos.", "info");
     return;
   }
-  if (!requireVerifiedPhone("Verificá tu teléfono para sumar tu equipo.", () => handleJoinMatch(matchId, teamId))) return;
   const existing = await getMatchById(matchId);
   if (existing && isUserAlreadyInMatch(existing)) {
     showGlobalMessage("Ya formas parte de este partido. No puedes unirte nuevamente.", "info");
@@ -1352,7 +1343,6 @@ const handleIndividualJoinRequest = async (matchId, note) => {
     showGlobalMessage("Modo administrador: no puedes pedir lugar.", "info");
     return;
   }
-  if (!requireVerifiedPhone("Verificá tu teléfono para pedir lugar.", () => handleIndividualJoinRequest(matchId, note))) return;
   if (!matchId) return;
   const existing = await getMatchById(matchId);
   if (existing && isUserAlreadyInMatch(existing)) {
@@ -1427,7 +1417,7 @@ const renderQuickMatchItem = (match, { publicView = false } = {}) => {
   const place = match.locationName || match.location?.name || "Cancha a coordinar";
   const status = publicView ? null : buildMatchStatus(match);
   const missing = publicView ? match.missing : status?.missing;
-  const seekingRival = publicView ? match.seekingRival : !match.teamB;
+  const seekingRival = publicView ? match.seekingRival : !match.teamB && match.matchType !== "open";
   const price = Number(match.perPlayerCost || match.location?.price) || 0;
   const missingLabel = seekingRival
     ? "Busca rival y jugadores"
@@ -1724,7 +1714,8 @@ const renderAvailableMatchesList = async () => {
   list.innerHTML = filtered.map((match) => {
     const status = buildMatchStatus(match);
     const dateInfo = formatMatchDateTimeDisplay(match.dateTime);
-    const canJoinAsTeam = !match.teamB;
+    const isOpenMatch = match.matchType === "open";
+    const canJoinAsTeam = !match.teamB && !isOpenMatch;
     const missingCount = status.missing !== null ? Math.max(status.missing, 0) : 0;
     const capacityVal = status.capacity || (match.modality === "Futbol 7" ? 14 : 10);
     const percentFilled = Math.min(100, Math.round(((status.confirmedPlayers || 0) / capacityVal) * 100));
@@ -1733,7 +1724,9 @@ const renderAvailableMatchesList = async () => {
     // 1. Modality & Status Tag
     const modalityLabel = match.modality || "Fútbol";
     let statusPill = "";
-    if (canJoinAsTeam) {
+    if (isOpenMatch && canJoinAsIndividual) {
+      statusPill = `<span class="match-badge badge-libres">🙋 Faltan ${missingCount}</span>`;
+    } else if (canJoinAsTeam) {
       statusPill = '<span class="match-badge badge-seeking">⚡ Busca rival</span>';
     } else if (canJoinAsIndividual) {
       statusPill = `<span class="match-badge badge-libres">👥 Faltan ${missingCount} libres</span>`;
@@ -1862,6 +1855,12 @@ const renderAvailableMatchesList = async () => {
           ${priceHtml}
         </div>
 
+        ${isOpenMatch ? `
+        <div class="match-open-organizer">
+          <span class="team-sub">Partido abierto</span>
+          <strong>Organiza ${escapeHtml(teamACaptain)}</strong>
+          <span class="team-hint">Se arman los equipos en la cancha</span>
+        </div>` : `
         <div class="match-teams-versus">
           <div class="versus-team team-a">
             <span class="team-sub">Organizador</span>
@@ -1870,7 +1869,7 @@ const renderAvailableMatchesList = async () => {
           </div>
           <div class="versus-pill">VS</div>
           ${teamBHtml}
-        </div>
+        </div>`}
 
         <div class="match-capacity-bar">
           <div class="capacity-labels">
@@ -2485,9 +2484,6 @@ const respondInvitation = async (inviteId, response) => {
       showGlobalMessage("Modo administrador: no puedes gestionar invitaciones como jugador.", "info");
       return;
     }
-    if (response === "accepted" && !requireVerifiedPhone("Verifica tu telefono para aceptar la invitacion.")) {
-      return;
-    }
     const result = await callApiWithRetry("/equipos/invite/respond", {
       method: "POST",
       body: { inviteId, response }
@@ -2890,7 +2886,6 @@ const openTeamJoinModal = (teamId, teamName, button) => {
     showGlobalMessage("Inicia sesión para unirte a un equipo.", "info");
     return;
   }
-  if (!requireVerifiedPhone("Verifica tu teléfono para unirte a un equipo.")) return;
   if (!teamId) return;
 
   activeModalTeamJoin = { teamId, teamName, button };
@@ -3332,7 +3327,7 @@ const subscribeIndividualRequests = () => {
             : "";
           return `
             <div class="join-request-card">
-              <h4>${escapeHtml(request.requesterName || "Jugador")} quiere sumarse a tu partido</h4>
+              <h4>${escapeHtml(request.requesterName || "Jugador")} quiere sumarse a tu partido${request.requesterPhoneVerified ? ' <span class="verified-badge" title="Teléfono verificado">✓ verificado</span>' : ""}</h4>
               <p>${escapeHtml(request.teamAName || "Tu partido")}${dateLabel ? ` - ${dateLabel}` : ""}${location}</p>
               ${ageLabel}
               ${message}
@@ -3787,7 +3782,8 @@ const setupAuthForms = () => {
         authRequired: false
       });
       await signInWithEmailAndPassword(auth, email, password);
-      showGlobalMessage("Registro completo.", "exito");
+      showGlobalMessage("¡Listo! Te mandamos un mail para confirmar tu email.", "exito");
+      sendVerificationEmail({ silent: true });
     } catch (error) {
       console.error("Error al registrar:", error);
       const msg = error?.data?.mensaje || error.message;
@@ -3985,33 +3981,13 @@ const setupNavigation = () => {
     }
   };
   closeMobileMenu = () => setMenuState(false);
+  // Solo "click": los celulares actuales lo disparan al tocar, y Enter/Espacio en un <button>
+  // también. Manejar pointerup/keydown aparte hacía que el menú se abriera y cerrara en el mismo toque.
   const bindToggle = (element, handler) => {
     if (!element || typeof handler !== "function") return;
-    let pointerHandled = false;
-    element.addEventListener(
-      "pointerup",
-      (event) => {
-        if (event.pointerType === "touch" || event.pointerType === "pen") {
-          pointerHandled = true;
-          event.preventDefault();
-          handler(event);
-        }
-      },
-      { passive: false }
-    );
     element.addEventListener("click", (event) => {
-      if (pointerHandled) {
-        pointerHandled = false;
-        return;
-      }
       event.preventDefault();
       handler(event);
-    });
-    element.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        handler(event);
-      }
     });
   };
   bindToggle(dom.mobileMenuToggle, () => {
@@ -4059,8 +4035,14 @@ const setupNavigation = () => {
       const href = link.getAttribute("href") || "";
       if (!href.startsWith("#")) return;
       event.preventDefault();
-      navigateTo(href.slice(1));
       setMenuState(false);
+      // Sin sesión las secciones están ocultas: llevar al registro en vez de no hacer nada.
+      if (!auth?.currentUser) {
+        showGlobalMessage("Creá tu cuenta o iniciá sesión para entrar.", "info");
+        dom.registerForm?.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      navigateTo(href.slice(1));
     });
   });
   setMenuState(false);
@@ -4148,6 +4130,7 @@ const ensureTeamDetails = async (teamIds = []) => {
 
 const isUserAlreadyInMatch = (match) => {
   if (!match || !currentUserId) return false;
+  if (match.teamA?.captainId === currentUserId || match.teamB?.captainId === currentUserId) return true;
   const matchTeams = [match.teamA, match.teamB];
   const checkTeam = (team) => {
     if (!team) return false;
@@ -4178,10 +4161,7 @@ const setupPhoneVerification = () => {
   const bindOpen = (button) => button?.addEventListener("click", () => openPhoneModal());
   bindOpen(dom.phoneModalOpen);
   bindOpen(dom.phoneBlockerOpen);
-  dom.phoneModalCancel?.addEventListener("click", () => {
-    afterPhoneVerified = null;
-    closePhoneModal();
-  });
+  dom.phoneModalCancel?.addEventListener("click", () => closePhoneModal());
 
   dom.phoneModalSend?.addEventListener("click", async () => {
     if (!auth?.currentUser) {
@@ -4276,11 +4256,6 @@ const setupPhoneVerification = () => {
       showPhoneModalMessage("Telefono verificado.", "exito");
       setTimeout(() => closePhoneModal(), 800);
       showGlobalMessage("Teléfono verificado.", "exito");
-      if (afterPhoneVerified) {
-        const retry = afterPhoneVerified;
-        afterPhoneVerified = null;
-        setTimeout(() => retry(), 900);
-      }
     } catch (error) {
       console.error("Error al confirmar SMS:", error);
       let message = error?.message || "El codigo no es valido.";
@@ -4592,6 +4567,68 @@ const setupNotificationPreference = () => {
   }
 };
 
+// Verificación de email: se manda al registrarse y se puede reenviar. No bloquea nada.
+const sendVerificationEmail = async ({ silent = false } = {}) => {
+  const user = auth?.currentUser;
+  if (!user || user.emailVerified) return;
+  try {
+    auth.languageCode = "es";
+    await sendEmailVerification(user);
+    if (!silent) showGlobalMessage("Te reenviamos el mail. Revisá también spam.", "exito");
+  } catch (error) {
+    console.warn("No se pudo enviar el mail de verificación:", error);
+    if (!silent) {
+      const msg = error?.code === "auth/too-many-requests"
+        ? "Ya te mandamos varios mails. Esperá unos minutos."
+        : "No pudimos enviar el mail. Probá más tarde.";
+      showGlobalMessage(msg, "error");
+    }
+  }
+};
+
+const updateEmailVerifyNotice = async () => {
+  const notice = byId("email-verify-notice");
+  const user = auth?.currentUser;
+  if (!notice) return;
+  const usesPassword = Boolean(user?.providerData?.some((p) => p.providerId === "password"));
+  if (user && usesPassword && !user.emailVerified) {
+    // Si ya tocó el link del mail, reload() trae el estado nuevo.
+    try { await user.reload(); } catch {}
+  }
+  const pending = Boolean(user && usesPassword && !auth.currentUser.emailVerified);
+  notice.classList.toggle("hidden", !pending);
+};
+
+// Mientras escribe el nombre, avisar si ya está usado (evita llegar al final y que falle).
+const setupUsernameCheck = () => {
+  const input = dom.registerName;
+  const hint = byId("reg-nombre-hint");
+  if (!input || !hint) return;
+  let timer = null;
+  let lastAsked = "";
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    const value = input.value.trim();
+    hint.className = "name-hint";
+    if (value.length < 3) {
+      hint.textContent = "";
+      return;
+    }
+    hint.textContent = "Revisando...";
+    timer = setTimeout(async () => {
+      lastAsked = value;
+      try {
+        const result = await callApiWithRetry("/auth/name/check", { method: "POST", body: { nombre: value }, authRequired: false });
+        if (lastAsked !== input.value.trim()) return;
+        hint.textContent = result?.disponible ? "✓ Disponible" : result?.motivo || "No disponible";
+        hint.className = `name-hint ${result?.disponible ? "is-ok" : "is-error"}`;
+      } catch {
+        hint.textContent = "";
+      }
+    }, 450);
+  });
+};
+
 const setupPrivacyBanner = () => {
   const readConsent = () => {
     try { return localStorage.getItem(PRIVACY_CONSENT_KEY); } catch { return null; }
@@ -4630,6 +4667,7 @@ const setupAuthObserver = () => {
       updatePhoneDisplay();
       toggleAppView(true);
       await refreshProfile();
+      updateEmailVerifyNotice();
       hasLoadedInitialData = false;
       await loadAllData(true);
     } else {
@@ -4666,6 +4704,8 @@ const initApp = () => {
   setupTeamModals();
   setupProfileForm();
   setupCardActions();
+  setupUsernameCheck();
+  byId("btn-resend-verification")?.addEventListener("click", () => sendVerificationEmail());
   setupPhoneVerification();
   setupCreateMatchForm();
   setupNotificationPreference();

@@ -105,11 +105,13 @@ const createMatch = async (req, res) => {
   const dateTime = String(req.body?.dateTime || '').trim();
   const modality = req.body?.tipoFutbol || req.body?.modality;
   const rawLocation = req.body?.location;
+  // Partido abierto: lo organiza un jugador sin equipo y todos los cupos son para jugadores sueltos.
+  const isOpenMatch = req.body?.open === true && !teamId;
 
-  if (!teamId || !dateTime || !modality) {
+  if ((!teamId && !isOpenMatch) || !dateTime || !modality) {
     return res
       .status(400)
-      .json({ mensaje: 'teamId, dateTime y tipoFutbol son requeridos.' });
+      .json({ mensaje: 'Elegí un equipo (o partido abierto), la fecha y la modalidad.' });
   }
 
   if (!modalityConfig[modality]) {
@@ -123,6 +125,42 @@ const createMatch = async (req, res) => {
   }
   if (matchTime < Date.now() - 3 * 60 * 60 * 1000) {
     return res.status(400).json({ mensaje: 'La fecha del partido ya paso.' });
+  }
+
+  if (isOpenMatch) {
+    try {
+      const location = sanitizeLocation(rawLocation);
+      if (modality === 'Futbol 7' && !location) {
+        throw new HttpError(400, 'Debes seleccionar una cancha valida para Futbol 7.');
+      }
+      const userDoc = await db.collection('users').doc(uid).get();
+      if (!userDoc.exists) throw new HttpError(404, 'Perfil de usuario no encontrado.');
+      const creatorName = resolveDisplayName(userDoc.data(), 'Organizador');
+      const config = modalityConfig[modality];
+      await db.collection('matches').add({
+        matchType: 'open',
+        dateTime,
+        modality,
+        location: location || null,
+        status: 'open',
+        maxPlayers: config.maxPlayers,
+        confirmedPlayers: 1, // el organizador juega
+        perPlayerCost: location?.price || PER_PLAYER_COST,
+        individualPlayers: [],
+        teamA: {
+          id: null,
+          name: `Partido de ${creatorName}`,
+          captainId: uid,
+          captainName: creatorName,
+          playerCount: 1,
+        },
+        teamB: null,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      return res.status(201).json({ mensaje: `Partido abierto de ${modality} creado. ¡Compartilo para llenar los cupos!` });
+    } catch (error) {
+      return sendError(res, error, 'Error al crear el partido.');
+    }
   }
 
   try {
@@ -246,6 +284,9 @@ const joinMatch = async (req, res) => {
         throw new HttpError(400, 'El partido ya no esta disponible.');
       }
 
+      if (matchData.matchType === 'open') {
+        throw new HttpError(400, 'Este partido es para jugadores sueltos: pedí lugar individual.');
+      }
       if (matchData.teamB) {
         throw new HttpError(409, 'El partido ya tiene un equipo B.');
       }
@@ -381,6 +422,7 @@ const requestIndividualJoin = async (req, res) => {
       requesterId: uid,
       requesterName,
       requesterAge,
+      requesterPhoneVerified: userData?.phoneVerified === true,
       status: 'pending',
       message: note,
       modality: matchData.modality,
@@ -459,10 +501,11 @@ const respondIndividualJoin = async (req, res) => {
         resolvedAt: FieldValue.serverTimestamp(),
         resolvedBy: uid,
       };
+      // En una transacción de Firestore todas las lecturas van antes que cualquier escritura.
+      const matchDoc = action === 'accepted' ? await transaction.get(matchRef) : null;
       transaction.update(requestRef, updates);
 
       if (action === 'accepted') {
-        const matchDoc = await transaction.get(matchRef);
         if (!matchDoc.exists) {
           throw new HttpError(404, 'Partido no encontrado.');
         }
@@ -635,7 +678,7 @@ const listPublicMatches = async (_req, res) => {
           locationName: m.location?.name || null,
           perPlayerCost: Number(m.perPlayerCost) || PER_PLAYER_COST,
           missing: capacity ? Math.max(capacity - confirmed, 0) : null,
-          seekingRival: !m.teamB,
+          seekingRival: !m.teamB && m.matchType !== 'open',
         };
       })
       .sort((a, b) => Date.parse(a.dateTime) - Date.parse(b.dateTime))
