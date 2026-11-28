@@ -158,6 +158,61 @@ const createTeam = async (req, res) => {
   }
 };
 
+/**
+ * El capitán personaliza su equipo: nombre, descripción, colores y escudo.
+ * Solo cambia lo que viene en el pedido.
+ */
+const updateTeam = async (req, res) => {
+  const uid = req.user.uid;
+  const teamId = String(req.params?.teamId || '').trim();
+  if (!teamId) return res.status(400).json({ mensaje: 'Equipo inválido.' });
+
+  const update = {};
+  if (req.body?.teamName !== undefined) {
+    const name = String(req.body.teamName || '').trim().slice(0, 60);
+    if (!name) return res.status(400).json({ mensaje: 'El nombre del equipo no puede quedar vacío.' });
+    update.name = name;
+    update.nameLower = name.toLowerCase();
+  }
+  if (req.body?.description !== undefined) {
+    const description = trimAndLimit(req.body.description, 400);
+    if (!description) return res.status(400).json({ mensaje: 'Ingresá una descripción breve.' });
+    update.description = description;
+  }
+  if (req.body?.jerseyColor !== undefined) {
+    const color = sanitizeHexColor(req.body.jerseyColor);
+    if (!color) return res.status(400).json({ mensaje: 'Color inválido.' });
+    update.jerseyColor = color;
+  }
+  if (req.body?.jerseyColorText !== undefined) {
+    const colorText = trimAndLimit(req.body.jerseyColorText, 80);
+    if (!colorText) return res.status(400).json({ mensaje: 'Ingresá el nombre del color.' });
+    update.jerseyColorText = colorText;
+  }
+  if (req.body?.shieldUrl) {
+    const shieldUrl = sanitizeUrl(req.body.shieldUrl);
+    if (!shieldUrl) return res.status(400).json({ mensaje: 'Escudo inválido.' });
+    update.shieldUrl = shieldUrl;
+  }
+  if (!Object.keys(update).length) return res.status(400).json({ mensaje: 'No hay cambios para guardar.' });
+
+  try {
+    const teamRef = db.collection('teams').doc(teamId);
+    const teamDoc = await teamRef.get();
+    if (!teamDoc.exists) throw new HttpError(404, 'Equipo no encontrado.');
+    if (teamDoc.data().ownerId !== uid) throw new HttpError(403, 'Solo el capitán puede personalizar el equipo.');
+    if (update.nameLower && update.nameLower !== teamDoc.data().nameLower) {
+      const taken = await db.collection('teams').where('nameLower', '==', update.nameLower).limit(1).get();
+      if (!taken.empty && taken.docs[0].id !== teamId) throw new HttpError(409, 'Ese nombre de equipo ya está en uso.');
+    }
+    update.updatedAt = FieldValue.serverTimestamp();
+    await teamRef.update(update);
+    return res.status(200).json({ mensaje: 'Equipo actualizado.' });
+  } catch (error) {
+    return sendError(res, error, 'No se pudo actualizar el equipo.');
+  }
+};
+
 const listTeams = async (req, res) => {
   const rawLimit = Number(req.query?.limit);
   const limit =
@@ -695,6 +750,7 @@ const leaveTeam = async (req, res) => {
 };
 
 module.exports = {
+  updateTeam,
   getPublicProfile,
   leaveTeam,
   listTeams,

@@ -2,6 +2,7 @@ const { db, admin } = require('../config/firebase');
 const { FieldValue, Timestamp } = require('firebase-admin/firestore');
 const messaging = admin.messaging();
 const { PITCHES, getPitchById } = require('../data/pitches');
+const { checkSlotAvailable } = require('./turnos.controller');
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -49,6 +50,18 @@ const sanitizeLocation = (incoming) => {
 // Con 3 integrantes ya se puede armar: el resto confirma por convocatoria y los cupos que falten
 // los completan jugadores sueltos.
 const MIN_TEAM_PLAYERS = 3;
+
+// La cancha elegida tiene que estar abierta y con lugar en ese horario (lo gestionan en /turnos.html).
+// shortcut: dos partidos creados en el mismo segundo podrían tomar el último lugar; si pasa seguido, reservar el turno en una transacción.
+const ensureSlotFree = async (location, dateTime) => {
+  if (!location?.id) return;
+  try {
+    await checkSlotAvailable(location.id, dateTime);
+  } catch (error) {
+    if (error?.status) throw new HttpError(error.status, error.message);
+    throw error;
+  }
+};
 
 const ensureTeamHasRequiredPlayers = (teamData, _modality, contextMessage) => {
   if (!Array.isArray(teamData.members) || teamData.members.length < MIN_TEAM_PLAYERS) {
@@ -161,6 +174,7 @@ const createMatch = async (req, res) => {
       if (modality === 'Futbol 7' && !location) {
         throw new HttpError(400, 'Debes seleccionar una cancha valida para Futbol 7.');
       }
+      await ensureSlotFree(location, dateTime);
       const userDoc = await db.collection('users').doc(uid).get();
       if (!userDoc.exists) throw new HttpError(404, 'Perfil de usuario no encontrado.');
       const creatorName = resolveDisplayName(userDoc.data(), 'Organizador');
@@ -223,6 +237,7 @@ const createMatch = async (req, res) => {
         'Debes seleccionar una cancha valida para Futbol 7.'
       );
     }
+    await ensureSlotFree(location, dateTime);
 
     const creatorName = resolveDisplayName(userDoc.data(), 'Capitan');
 

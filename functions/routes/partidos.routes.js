@@ -13,10 +13,12 @@ const {
   listPitchOptions,
 } = require('../controllers/partidos.controller');
 const checkAuth = require('../middleware/auth.middleware');
+const { getSlotAvailability } = require('../controllers/turnos.controller');
 const rateLimit = require('../middleware/rateLimit.middleware');
 const router = express.Router();
 
 router.get('/pitches', listPitchOptions);
+router.get('/pitches/:pitchId/disponible', checkAuth, getSlotAvailability);
 router.get('/public', rateLimit({ name: 'publicMatches', max: 60, windowMs: 60 * 1000 }), listPublicMatches);
 router.post('/', checkAuth, createMatch);
 router.get('/', checkAuth, getMatches);

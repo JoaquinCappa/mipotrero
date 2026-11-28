@@ -285,7 +285,7 @@ const buildTeamShieldPlaceholder = (name, color) => {
 };
 
 // Avatares genéricos (animales y cosas de fútbol) para quien no sube foto.
-const PLAYER_AVATARS = { leon: "🦁", tigre: "🐯", zorro: "🦊", lobo: "🐺", aguila: "🦅", oso: "🐻", panda: "🐼", toro: "🐂", tiburon: "🦈", pulpo: "🐙", pelota: "⚽", guante: "🧤" };
+const PLAYER_AVATARS = { foca: "🦭", tortuga: "🐢", mujer: "👩🏻", mujer2: "👩🏽", hombre: "👨🏻", hombre2: "👨🏽", leon: "🦁", tigre: "🐯", zorro: "🦊", lobo: "🐺", aguila: "🦅", oso: "🐻", panda: "🐼", toro: "🐂", tiburon: "🦈", pulpo: "🐙", pelota: "⚽", guante: "🧤" };
 const AVATAR_COLORS = ["#10b981", "#3b82f6", "#f59e0b", "#ef4444", "#8b5cf6", "#14b8a6"];
 const buildAvatarSrc = (avatarId) => {
   const emoji = PLAYER_AVATARS[avatarId];
@@ -3069,6 +3069,9 @@ const loadUserTeamsForProfile = async (force = false) => {
                <button type="button" class="btn-invite-player" data-team-id="${escapeHtml(team.id)}" data-team-name="${teamName}">
                  + Invitar jugador
                </button>
+               <button type="button" class="btn-secondary btn-edit-team" data-team-id="${escapeHtml(team.id)}">
+                 🎨 Personalizar equipo
+               </button>
              </div>`
           : "";
 
@@ -3823,6 +3826,10 @@ const handleProfilePhotoSelected = async () => {
   }
 };
 
+// Personalizar equipo: el mismo formulario de "Crear equipo" en modo edición.
+let editingTeamId = null;
+let startTeamEdit = () => {};
+
 const setupCreateTeamForm = () => {
   if (!dom.createTeamForm) return;
 
@@ -3849,6 +3856,46 @@ const setupCreateTeamForm = () => {
       dom.previewTeamCaptainName.textContent = `${capName} (Capitán)`;
     }
   };
+
+  const submitLabel = () => (editingTeamId ? "Guardar cambios del equipo" : "Crear y registrar equipo");
+  const setShieldPreview = (url) => {
+    if (dom.previewTeamShieldImg) {
+      dom.previewTeamShieldImg.src = url || "";
+      dom.previewTeamShieldImg.classList.toggle("hidden", !url);
+    }
+    dom.previewTeamShieldFallback?.classList.toggle("hidden", Boolean(url));
+  };
+  const exitTeamEdit = () => {
+    editingTeamId = null;
+    dom.createTeamForm.reset();
+    if (dom.createTeamShield) dom.createTeamShield.value = "";
+    setShieldPreview(null);
+    byId("btn-cancel-team-edit")?.classList.add("hidden");
+    const submit = byId("btn-submit-create-team");
+    if (submit) submit.textContent = submitLabel();
+    updateLivePreview();
+  };
+  startTeamEdit = (team) => {
+    if (!team) return;
+    editingTeamId = team.id;
+    if (dom.createTeamName) dom.createTeamName.value = team.name || "";
+    if (dom.createTeamDescription) dom.createTeamDescription.value = team.description || "";
+    if (dom.createTeamColorName) dom.createTeamColorName.value = team.jerseyColorText || "";
+    if (dom.createTeamColor) dom.createTeamColor.value = formatTeamColor(team.jerseyColor) || "#12643a";
+    if (dom.createTeamShield) dom.createTeamShield.value = "";
+    setShieldPreview(team.shieldUrl || null);
+    byId("btn-cancel-team-edit")?.classList.remove("hidden");
+    const submit = byId("btn-submit-create-team");
+    if (submit) submit.textContent = submitLabel();
+    updateLivePreview();
+    switchTeamsTab("crear");
+    dom.createTeamName?.focus();
+    showGlobalMessage(`Editando ${team.name}. Cambiá lo que quieras y guardá.`, "info");
+  };
+  byId("btn-cancel-team-edit")?.addEventListener("click", () => {
+    exitTeamEdit();
+    switchTeamsTab("mis-equipos");
+  });
 
   dom.createTeamName?.addEventListener("input", () => {
     if (dom.errorTeamName) dom.errorTeamName.textContent = "";
@@ -3932,7 +3979,7 @@ const setupCreateTeamForm = () => {
     isCreatingTeam = true;
     if (submitBtn) {
       submitBtn.disabled = true;
-      submitBtn.textContent = "Creando equipo...";
+      submitBtn.textContent = editingTeamId ? "Guardando..." : "Creando equipo...";
     }
 
     try {
@@ -3961,12 +4008,15 @@ const setupCreateTeamForm = () => {
         body.shieldUrl = shieldUrl;
       }
 
-      const result = await callApiWithRetry("/equipos", {
-        method: "POST",
+      const wasEditing = Boolean(editingTeamId);
+      const result = await callApiWithRetry(wasEditing ? `/equipos/${encodeURIComponent(editingTeamId)}` : "/equipos", {
+        method: wasEditing ? "PATCH" : "POST",
         body
       });
 
-      showGlobalMessage(result?.mensaje || "¡Equipo creado exitosamente!", "exito");
+      showGlobalMessage(result?.mensaje || (wasEditing ? "Equipo actualizado." : "¡Equipo creado exitosamente!"), "exito");
+      editingTeamId = null;
+      byId("btn-cancel-team-edit")?.classList.add("hidden");
       dom.createTeamForm.reset();
       if (dom.createTeamColorPreview) dom.createTeamColorPreview.textContent = "#12643a";
       if (dom.createTeamShield) dom.createTeamShield.value = "";
@@ -3999,7 +4049,7 @@ const setupCreateTeamForm = () => {
       isCreatingTeam = false;
       if (submitBtn) {
         submitBtn.disabled = false;
-        submitBtn.textContent = "Crear y registrar equipo";
+        submitBtn.textContent = submitLabel();
       }
     }
   });
@@ -4628,6 +4678,31 @@ const handleCreateButtonState = () => {
   }
 };
 
+// Al elegir cancha + horario, avisar si el turno está libre (lo gestionan las canchas en /turnos.html).
+let slotCheckTimer = null;
+const checkPitchSlot = () => {
+  clearTimeout(slotCheckTimer);
+  const pitchId = dom.pitchSelect?.value;
+  const dateTime = dom.crearFecha?.value;
+  const detail = dom.pitchDetail;
+  if (!detail) return;
+  if (!pitchId || !dateTime) {
+    detail.classList.add("hidden");
+    return;
+  }
+  slotCheckTimer = setTimeout(async () => {
+    try {
+      const r = await callApiWithRetry(`/partidos/pitches/${encodeURIComponent(pitchId)}/disponible?dateTime=${encodeURIComponent(dateTime)}`);
+      detail.textContent = r?.disponible ? "✓ Turno libre en esa cancha." : `✗ ${r?.motivo || "Ese turno no está disponible."}`;
+      detail.classList.toggle("slot-busy", !r?.disponible);
+      detail.classList.toggle("slot-free", Boolean(r?.disponible));
+      detail.classList.remove("hidden");
+    } catch {
+      detail.classList.add("hidden");
+    }
+  }, 350);
+};
+
 const setupCreateMatchForm = () => {
   if (dom.crearFecha) {
     const enforceMinDate = () => {
@@ -4657,6 +4732,8 @@ const setupCreateMatchForm = () => {
     syncPitchSection();
     handleCreateButtonState();
   });
+  dom.pitchSelect?.addEventListener("change", checkPitchSlot);
+  dom.crearFecha?.addEventListener("change", checkPitchSlot);
   dom.pitchSelect?.addEventListener("change", () => {
     updatePitchDetail();
     handleCreateButtonState();
@@ -4693,7 +4770,14 @@ const setupCardActions = () => {
     const leaveBtn = event.target.closest(".btn-leave-team");
     const cancelBtn = event.target.closest(".btn-cancel-match");
     const leaveMatchBtn = event.target.closest(".btn-leave-match");
-    if (!leaveBtn && !cancelBtn && !leaveMatchBtn) return;
+    const editTeamBtn = event.target.closest(".btn-edit-team");
+    if (!leaveBtn && !cancelBtn && !leaveMatchBtn && !editTeamBtn) return;
+
+    if (editTeamBtn) {
+      const team = (userTeamsCache || []).find((t) => t.id === editTeamBtn.dataset.teamId);
+      startTeamEdit(team);
+      return;
+    }
 
     if (leaveMatchBtn) {
       const kind = leaveMatchBtn.dataset.kind;
@@ -4999,6 +5083,9 @@ const setupAuthObserver = () => {
       toggleAppView(true);
       await refreshProfile();
       updateEmailVerifyNotice();
+      callApiWithRetry("/turnos/mis-canchas")
+        .then((r) => byId("link-turnos")?.classList.toggle("hidden", !(r?.canchas?.length)))
+        .catch(() => byId("link-turnos")?.classList.add("hidden"));
       hasLoadedInitialData = false;
       await loadAllData(true);
     } else {

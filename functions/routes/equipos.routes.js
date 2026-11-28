@@ -1,5 +1,6 @@
 const express = require('express');
 const {
+  updateTeam,
   getPublicProfile,
   leaveTeam,
   listTeams,
@@ -17,6 +18,7 @@ const router = express.Router();
 
 router.get('/', checkAuth, listTeams);
 router.post('/', checkAuth, createTeam);
+router.patch('/:teamId', checkAuth, updateTeam);
 router.get('/players/search', checkAuth, rateLimit({ name: 'playerSearch', max: 60, windowMs: 60 * 1000 }), searchPlayers);
 router.get('/players/:uid', checkAuth, getPublicProfile);
 router.post('/invite', checkAuth, invitePlayer);

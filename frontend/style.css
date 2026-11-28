@@ -6498,3 +6498,27 @@ button.player-modal-close {
 .notif-panel .form-hint {
   color: var(--ui-muted) !important;
 }
+
+/* Gestión de turnos: link en el perfil y aviso de turno libre/ocupado al crear */
+a.link-turnos {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  border-radius: 12px;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+a.link-turnos.hidden {
+  display: none;
+}
+
+.pitch-detail.slot-free {
+  color: #34d399 !important;
+}
+
+.pitch-detail.slot-busy {
+  color: #f87171 !important;
+}
