@@ -167,6 +167,10 @@ const createMatch = async (req, res) => {
   if (matchTime < Date.now() - 3 * 60 * 60 * 1000) {
     return res.status(400).json({ mensaje: 'La fecha del partido ya paso.' });
   }
+  // Los turnos de las canchas se cobran por hora: siempre en punto.
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:00$/.test(dateTime)) {
+    return res.status(400).json({ mensaje: 'Los turnos son por hora: elegí una hora en punto (ej. 21:00).' });
+  }
 
   if (isOpenMatch) {
     try {

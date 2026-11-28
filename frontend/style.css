@@ -6522,3 +6522,10 @@ a.link-turnos.hidden {
 .pitch-detail.slot-busy {
   color: #f87171 !important;
 }
+
+/* Día + hora en punto */
+.slot-picker {
+  display: grid;
+  grid-template-columns: 1fr 120px;
+  gap: 0.5rem;
+}

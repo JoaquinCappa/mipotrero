@@ -56,6 +56,19 @@
     .results button { display: block; width: 100%; text-align: left; margin-top: 0.3rem; }
     .login { max-width: 380px; margin: 3rem auto; }
     .login form { display: flex; flex-direction: column; gap: 0.75rem; }
+    .tabs { display: flex; gap: 0.4rem; padding: 0.25rem; border-radius: 999px; background: rgba(255,255,255,0.04); border: 1px solid var(--line); margin-top: 1rem; overflow-x: auto; }
+    .tab { flex: 1 0 auto; min-height: 38px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--muted); font-weight: 600; padding: 0.35rem 0.9rem; cursor: pointer; }
+    .tab[aria-selected="true"] { background: var(--green-soft); border-color: rgba(16,185,129,0.6); color: #fff; }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.6rem; margin-top: 0.75rem; }
+    .tile { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 0.75rem; }
+    .tile strong { display: block; font-family: Poppins, sans-serif; font-size: 1.5rem; }
+    .tile span { color: var(--muted); font-size: 0.82rem; }
+    .bars { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+    .bars li { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; padding: 0.3rem 0; border-top: 1px solid var(--line); font-size: 0.9rem; }
+    .request { padding: 0.75rem; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); margin-top: 0.5rem; }
+    .request .actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+    .badge { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; background: rgba(255,255,255,0.08); }
+    .badge.pending { color: var(--amber); } .badge.approved { color: #6ee7b7; } .badge.rejected { color: var(--red); }
     @media (max-width: 480px) { .slot { grid-template-columns: 52px 1fr; } }
   </style>
 </head>
@@ -91,6 +104,41 @@
     </section>
 
     <section id="panel-view" class="hidden">
+      <div class="tabs" role="tablist" aria-label="Secciones del panel">
+        <button type="button" class="tab hidden" role="tab" id="tab-resumen" data-tab="resumen" aria-selected="false">Resumen</button>
+        <button type="button" class="tab" role="tab" id="tab-turnos" data-tab="turnos" aria-selected="true">Turnos</button>
+        <button type="button" class="tab" role="tab" id="tab-pedidos" data-tab="pedidos" aria-selected="false">Pedidos <span id="pending-count" class="badge pending hidden"></span></button>
+      </div>
+
+      <div id="view-resumen" class="hidden">
+        <div class="card">
+          <h2 style="font-size:1.05rem">Resumen de Mi Potrero</h2>
+          <div id="summary" class="tiles"><p class="muted">Cargando...</p></div>
+        </div>
+        <div class="card"><h3 style="font-size:0.95rem">Partidos de los últimos 30 días por cancha</h3><ul id="summary-pitches" class="bars"></ul></div>
+        <div class="card"><h3 style="font-size:0.95rem">Por estado y modalidad</h3><ul id="summary-status" class="bars"></ul></div>
+        <div class="card"><h3 style="font-size:0.95rem">Pagos</h3><p class="muted" id="summary-payments">El cobro online todavía no está activado. Cuando conectemos Mercado Pago, acá vas a ver los pagos de cada turno.</p></div>
+      </div>
+
+      <div id="view-pedidos" class="hidden">
+        <div class="card" id="request-form-card">
+          <h2 style="font-size:1.05rem">Pedir un cambio</h2>
+          <p class="muted" style="margin:0.25rem 0 0.75rem">¿Cambió el precio del turno o el horario de la cancha? Avisanos y el equipo de Mi Potrero lo actualiza.</p>
+          <form id="request-form">
+            <div class="row">
+              <div><label for="req-price">Precio nuevo por jugador ($) <span class="muted">(opcional)</span></label><input type="number" id="req-price" min="0" step="100"></div>
+            </div>
+            <div style="margin-top:0.6rem"><label for="req-message">Mensaje</label><input type="text" id="req-message" maxlength="500" placeholder="Ej: desde diciembre abrimos de 16 a 24 h"></div>
+            <button type="submit" class="btn btn-primary" style="margin-top:0.75rem">Enviar pedido</button>
+          </form>
+        </div>
+        <div class="card">
+          <h2 style="font-size:1.05rem" id="requests-title">Pedidos</h2>
+          <div id="requests-list"><p class="muted">Cargando...</p></div>
+        </div>
+      </div>
+
+      <div id="view-turnos">
       <div class="card">
         <div class="row">
           <div>
@@ -115,7 +163,7 @@
         <div id="slots"><p class="muted">Cargando...</p></div>
       </div>
 
-      <details class="card" id="config-card">
+      <details class="card hidden" id="config-card">
         <summary><strong>Configuración de la cancha</strong> <span class="muted">(canchas, horario y precio)</span></summary>
         <form id="config-form" style="margin-top:0.75rem">
           <div class="row">
@@ -137,6 +185,7 @@
           <div id="manager-results" class="results"></div>
         </div>
       </details>
+      </div>
     </section>
   </main>
 

@@ -5,7 +5,7 @@
  * Datos: pitches/{pitchId} (configuración) y pitchBlocks/{pitchId}_{fechaHora} (horarios bloqueados).
  */
 const { db } = require('../config/firebase');
-const { FieldValue } = require('firebase-admin/firestore');
+const { FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { PITCHES, getPitchById } = require('../data/pitches');
 
 class HttpError extends Error {
@@ -186,7 +186,8 @@ const setBlock = async (req, res) => {
 // PATCH /turnos/:pitchId/config { courts, openHour, closeHour, price }
 const updateConfig = async (req, res) => {
   try {
-    const pitch = await assertCanManage(req, req.params.pitchId);
+    if (!isAdmin(req.user)) throw new HttpError(403, 'La configuración la hace el equipo de Mi Potrero. Pedí el cambio desde "Pedir un cambio".');
+    const pitch = await loadPitch(req.params.pitchId);
     const update = {};
     if (req.body?.courts !== undefined) {
       const courts = Number.parseInt(req.body.courts, 10);
@@ -264,7 +265,171 @@ const getSlotAvailability = async (req, res) => {
   }
 };
 
+// GET /partidos/pitches/:pitchId/dia?date=  -> horas del día con lugares libres (para "Crear partido")
+const getPublicDay = async (req, res) => {
+  const date = String(req.query?.date || '');
+  if (!DATE_RE.test(date)) return res.status(400).json({ mensaje: 'Fecha inválida.' });
+  try {
+    const pitch = await loadPitch(req.params.pitchId);
+    const [matchesSnap, blocksSnap] = await Promise.all([
+      db.collection('matches')
+        .where('location.id', '==', pitch.id)
+        .where('dateTime', '>=', `${date}T00:00`)
+        .where('dateTime', '<=', `${date}T23:59`)
+        .get(),
+      db.collection('pitchBlocks').where('pitchId', '==', pitch.id).where('date', '==', date).get(),
+    ]);
+    const taken = {};
+    matchesSnap.docs.forEach((d) => {
+      if (!['open', 'full'].includes(d.data().status)) return;
+      const h = d.data().dateTime.slice(11, 13);
+      taken[h] = (taken[h] || 0) + 1;
+    });
+    blocksSnap.docs.forEach((d) => {
+      const h = d.data().slot.slice(11, 13);
+      taken[h] = (taken[h] || 0) + (Number(d.data().courts) || 0);
+    });
+    const horas = [];
+    for (let h = pitch.openHour; h < pitch.closeHour; h += 1) {
+      horas.push({ hora: `${pad(h)}:00`, libres: Math.max(pitch.courts - (taken[pad(h)] || 0), 0) });
+    }
+    return res.status(200).json({ cancha: pitch.name, openHour: pitch.openHour, closeHour: pitch.closeHour, horas });
+  } catch (error) {
+    return sendError(res, error, 'No se pudieron cargar los horarios.');
+  }
+};
+
+// ---- Pedidos de cambio de los dueños (precio u horario); los aprueba Mi Potrero ----
+// POST /turnos/:pitchId/pedidos { price?, message }
+const createChangeRequest = async (req, res) => {
+  try {
+    const pitch = await assertCanManage(req, req.params.pitchId);
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 500) : '';
+    const price = req.body?.price !== undefined && req.body.price !== '' ? Math.round(Number(req.body.price)) : null;
+    if (price !== null && (!Number.isFinite(price) || price < 0 || price > 1000000)) throw new HttpError(400, 'Precio inválido.');
+    if (price === null && !message) throw new HttpError(400, 'Contanos qué querés cambiar (precio nuevo o un mensaje).');
+    const userSnap = await db.collection('users').doc(req.user.uid).get();
+    await db.collection('pitchRequests').add({
+      pitchId: pitch.id,
+      pitchName: pitch.name,
+      requestedBy: req.user.uid,
+      requestedByName: userSnap.data()?.nombre || req.user.email || 'Encargado',
+      currentPrice: pitch.price,
+      price,
+      message,
+      status: 'pending',
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    return res.status(201).json({ mensaje: 'Pedido enviado. El equipo de Mi Potrero lo revisa y te avisa.' });
+  } catch (error) {
+    return sendError(res, error, 'No se pudo enviar el pedido.');
+  }
+};
+
+const serializeRequest = (d) => {
+  const r = d.data();
+  return {
+    id: d.id,
+    pitchId: r.pitchId,
+    cancha: r.pitchName,
+    pidio: r.requestedByName,
+    precioActual: r.currentPrice ?? null,
+    precioNuevo: r.price ?? null,
+    mensaje: r.message || '',
+    estado: r.status,
+    fecha: r.createdAt?.toDate ? r.createdAt.toDate().toISOString() : null,
+  };
+};
+
+// GET /turnos/pedidos?pitchId=  (admin: todos los pendientes; dueño: los de su cancha)
+const listChangeRequests = async (req, res) => {
+  try {
+    const pitchId = String(req.query?.pitchId || '');
+    let snap;
+    if (isAdmin(req.user) && !pitchId) {
+      snap = await db.collection('pitchRequests').where('status', '==', 'pending').limit(50).get();
+    } else {
+      await assertCanManage(req, pitchId);
+      snap = await db.collection('pitchRequests').where('pitchId', '==', pitchId).limit(50).get();
+    }
+    const pedidos = snap.docs.map(serializeRequest).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+    return res.status(200).json({ pedidos });
+  } catch (error) {
+    return sendError(res, error, 'No se pudieron cargar los pedidos.');
+  }
+};
+
+// POST /turnos/pedidos/:requestId { action: 'approve' | 'reject' }  (solo admin)
+const resolveChangeRequest = async (req, res) => {
+  try {
+    if (!isAdmin(req.user)) throw new HttpError(403, 'Solo el equipo de Mi Potrero resuelve los pedidos.');
+    const action = req.body?.action;
+    if (!['approve', 'reject'].includes(action)) throw new HttpError(400, 'Acción inválida.');
+    const ref = db.collection('pitchRequests').doc(String(req.params.requestId));
+    const snap = await ref.get();
+    if (!snap.exists) throw new HttpError(404, 'Pedido no encontrado.');
+    const r = snap.data();
+    if (r.status !== 'pending') throw new HttpError(400, 'Ese pedido ya se resolvió.');
+    if (action === 'approve' && typeof r.price === 'number') {
+      await db.collection('pitches').doc(r.pitchId).set({ price: r.price, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    }
+    await ref.update({ status: action === 'approve' ? 'approved' : 'rejected', resolvedBy: req.user.uid, resolvedAt: FieldValue.serverTimestamp() });
+    return res.status(200).json({ mensaje: action === 'approve' ? 'Pedido aprobado.' : 'Pedido rechazado.' });
+  } catch (error) {
+    return sendError(res, error, 'No se pudo resolver el pedido.');
+  }
+};
+
+// ---- Resumen para el equipo de Mi Potrero ----
+// GET /turnos/admin/resumen
+const getAdminSummary = async (req, res) => {
+  try {
+    if (!isAdmin(req.user)) throw new HttpError(403, 'Solo el equipo de Mi Potrero ve el resumen.');
+    const now = Date.now();
+    const since = (days) => Timestamp.fromMillis(now - days * 24 * 3600e3);
+    const count = async (q) => (await q.count().get()).data().count;
+    const nowAR = new Date(now - 3 * 3600e3).toISOString().slice(0, 16);
+    const [usuarios, nuevos7, nuevos30, equipos, partidosTotal, partidos30, proximos, pedidosPendientes, recentSnap] = await Promise.all([
+      count(db.collection('users')),
+      count(db.collection('users').where('createdAt', '>=', since(7))),
+      count(db.collection('users').where('createdAt', '>=', since(30))),
+      count(db.collection('teams')),
+      count(db.collection('matches')),
+      count(db.collection('matches').where('createdAt', '>=', since(30))),
+      count(db.collection('matches').where('status', 'in', ['open', 'full']).where('dateTime', '>=', nowAR)),
+      count(db.collection('pitchRequests').where('status', '==', 'pending')),
+      db.collection('matches').where('createdAt', '>=', since(30)).limit(1000).get(),
+    ]);
+    const porEstado = {};
+    const porCancha = {};
+    const porModalidad = {};
+    let jugadores = 0;
+    recentSnap.docs.forEach((d) => {
+      const m = d.data();
+      porEstado[m.status || 'sin estado'] = (porEstado[m.status || 'sin estado'] || 0) + 1;
+      const cancha = m.location?.name || 'Sin cancha aliada';
+      porCancha[cancha] = (porCancha[cancha] || 0) + 1;
+      porModalidad[m.modality || 'Otra'] = (porModalidad[m.modality || 'Otra'] || 0) + 1;
+      if (m.status !== 'cancelled') jugadores += Number(m.confirmedPlayers) || 0;
+    });
+    return res.status(200).json({
+      usuarios: { total: usuarios, nuevos7, nuevos30 },
+      equipos,
+      partidos: { total: partidosTotal, ultimos30: partidos30, proximos, porEstado, porCancha, porModalidad, jugadoresConfirmados30: jugadores },
+      pedidosPendientes,
+      pagos: { activo: false },
+    });
+  } catch (error) {
+    return sendError(res, error, 'No se pudo armar el resumen.');
+  }
+};
+
 module.exports = {
+  getPublicDay,
+  createChangeRequest,
+  listChangeRequests,
+  resolveChangeRequest,
+  getAdminSummary,
   isAdmin,
   checkSlotAvailable,
   listMyPitches,

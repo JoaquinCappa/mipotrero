@@ -331,12 +331,19 @@
                   </div>
 
                   <div class="form-field-group">
-                    <label for="fecha" class="form-label">
-                      Fecha y hora del partido <span class="req-star" aria-hidden="true">*</span>
+                    <span class="form-label" id="label-fecha">
+                      Día y hora del turno <span class="req-star" aria-hidden="true">*</span>
                       <span class="visually-hidden">(campo obligatorio)</span>
-                    </label>
-                    <input type="datetime-local" id="fecha" class="form-input" required aria-required="true" aria-describedby="hint-fecha error-fecha" />
-                    <p class="field-hint" id="hint-fecha">Anticipación mínima: al menos 24 horas antes.</p>
+                    </span>
+                    <!-- Los turnos se cobran por hora: día + hora en punto. #fecha guarda el valor combinado. -->
+                    <div class="slot-picker" role="group" aria-labelledby="label-fecha">
+                      <input type="date" id="fecha-dia" class="form-input" aria-label="Día del partido" required>
+                      <select id="fecha-hora" class="form-input" aria-label="Hora del partido" required>
+                        <option value="">Hora</option>
+                      </select>
+                    </div>
+                    <input type="hidden" id="fecha" aria-describedby="hint-fecha error-fecha" />
+                    <p class="field-hint" id="hint-fecha">Turnos de 1 hora, con al menos 24 horas de anticipación.</p>
                     <p class="field-error hidden" id="error-fecha" role="alert"></p>
                   </div>
                 </div>
@@ -360,6 +367,7 @@
                       <option value="">Elegí la cancha</option>
                     </select>
                     <p id="lugar-partido-detalle" class="pitch-detail hidden"></p>
+                    <p id="slot-status" class="pitch-detail hidden" aria-live="polite"></p>
                     <p class="field-error hidden" id="error-lugar-partido" role="alert"></p>
                   </div>
                 </div>

@@ -66,6 +66,101 @@ const shiftDay = (dateStr, days) => {
 };
 
 const state = { admin: false, canchas: [], pitchId: null, date: todayStr() };
+
+const showTab = (tab) => {
+  ["resumen", "turnos", "pedidos"].forEach((t) => {
+    $(`view-${t}`).classList.toggle("hidden", t !== tab);
+    $(`tab-${t}`).setAttribute("aria-selected", String(t === tab));
+  });
+  if (tab === "resumen") loadSummary();
+  if (tab === "pedidos") loadRequests();
+};
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+
+const loadSummary = async () => {
+  try {
+    const s = await api("/turnos/admin/resumen");
+    const tile = (n, label) => `<div class="tile"><strong>${esc(n)}</strong><span>${esc(label)}</span></div>`;
+    $("summary").innerHTML = [
+      tile(s.usuarios.total, "usuarios registrados"),
+      tile(s.usuarios.nuevos7, "nuevos esta semana"),
+      tile(s.usuarios.nuevos30, "nuevos en 30 días"),
+      tile(s.equipos, "equipos"),
+      tile(s.partidos.total, "partidos en total"),
+      tile(s.partidos.ultimos30, "partidos en 30 días"),
+      tile(s.partidos.proximos, "próximos partidos"),
+      tile(s.partidos.jugadoresConfirmados30, "jugadores confirmados (30 días)"),
+      tile(s.pedidosPendientes, "pedidos de canchas sin responder"),
+    ].join("");
+    const bars = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => `<li><span>${esc(k)}</span><strong>${esc(v)}</strong></li>`).join("") || '<li class="muted">Sin datos todavía.</li>';
+    const estados = { open: "Abiertos", full: "Completos", cancelled: "Cancelados", completed: "Jugados" };
+    $("summary-pitches").innerHTML = bars(s.partidos.porCancha);
+    $("summary-status").innerHTML = bars(Object.fromEntries([
+      ...Object.entries(s.partidos.porEstado).map(([k, v]) => [estados[k] || k, v]),
+      ...Object.entries(s.partidos.porModalidad),
+    ]));
+  } catch (error) {
+    $("summary").innerHTML = `<p class="muted">${esc(error.message)}</p>`;
+  }
+};
+
+const estadoPedido = { pending: "Pendiente", approved: "Aprobado", rejected: "Rechazado" };
+const loadRequests = async () => {
+  $("requests-list").innerHTML = '<p class="muted">Cargando...</p>';
+  try {
+    // Mi Potrero: todos los pendientes de todas las canchas. Dueño: los de su cancha.
+    const { pedidos } = await api(state.admin ? "/turnos/pedidos" : `/turnos/pedidos?pitchId=${encodeURIComponent(state.pitchId)}`);
+    $("requests-title").textContent = state.admin ? "Pedidos de las canchas para revisar" : "Tus pedidos";
+    if (state.admin) {
+      const badge = $("pending-count");
+      badge.textContent = pedidos.length;
+      badge.classList.toggle("hidden", !pedidos.length);
+    }
+    $("requests-list").innerHTML = pedidos.length ? pedidos.map((p) => `
+      <div class="request">
+        <div><strong>${esc(p.cancha)}</strong> · <span class="badge ${esc(p.estado)}">${esc(estadoPedido[p.estado] || p.estado)}</span></div>
+        ${p.precioNuevo !== null ? `<div>Precio: $${esc(p.precioActual)} → <strong>$${esc(p.precioNuevo)}</strong> por jugador</div>` : ""}
+        ${p.mensaje ? `<div class="muted">"${esc(p.mensaje)}"</div>` : ""}
+        <div class="muted" style="font-size:0.8rem">Pidió ${esc(p.pidio)}${p.fecha ? ` · ${esc(new Date(p.fecha).toLocaleString("es-AR"))}` : ""}</div>
+        ${state.admin && p.estado === "pending" ? `<div class="actions">
+          <button type="button" class="btn btn-primary btn-small btn-resolve" data-id="${esc(p.id)}" data-action="approve">Aprobar${p.precioNuevo !== null ? " y aplicar precio" : ""}</button>
+          <button type="button" class="btn btn-small btn-resolve" data-id="${esc(p.id)}" data-action="reject">Rechazar</button>
+        </div>` : ""}
+      </div>`).join("") : `<p class="muted">${state.admin ? "No hay pedidos pendientes." : "Todavía no hiciste pedidos."}</p>`;
+    $("requests-list").querySelectorAll(".btn-resolve").forEach((b) => b.addEventListener("click", async () => {
+      b.disabled = true;
+      try {
+        const res = await api(`/turnos/pedidos/${encodeURIComponent(b.dataset.id)}`, { method: "POST", body: { action: b.dataset.action } });
+        show(res.mensaje);
+        const refreshed = await api("/turnos/mis-canchas");
+        state.canchas = refreshed.canchas;
+        fillConfig();
+        await loadRequests();
+      } catch (error) {
+        show(error.message, "error");
+        b.disabled = false;
+      }
+    }));
+  } catch (error) {
+    $("requests-list").innerHTML = `<p class="muted">${esc(error.message)}</p>`;
+  }
+};
+
+$("request-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    const res = await api(`/turnos/${encodeURIComponent(state.pitchId)}/pedidos`, {
+      method: "POST",
+      body: { price: $("req-price").value, message: $("req-message").value }
+    });
+    show(res.mensaje);
+    $("request-form").reset();
+    await loadRequests();
+  } catch (error) {
+    show(error.message, "error");
+  }
+});
 const currentPitch = () => state.canchas.find((c) => c.id === state.pitchId);
 
 const renderDay = (data) => {
@@ -195,6 +290,7 @@ $("pitch-select").addEventListener("change", () => {
   fillConfig();
   loadDay();
   loadManagers();
+  if (!state.admin && !$("view-pedidos").classList.contains("hidden")) loadRequests();
 });
 $("day-input").addEventListener("change", () => {
   if ($("day-input").value) {
@@ -268,9 +364,15 @@ onAuthStateChanged(auth, async (user) => {
     state.pitchId = canchas[0].id;
     $("day-input").value = state.date;
     $("managers-card").classList.toggle("hidden", !admin);
+    // Mi Potrero configura y ve el resumen; el dueño pide los cambios.
+    $("config-card").classList.toggle("hidden", !admin);
+    $("tab-resumen").classList.toggle("hidden", !admin);
+    $("request-form-card").classList.toggle("hidden", admin);
     fillConfig();
     showView("panel-view");
+    showTab(admin ? "resumen" : "turnos");
     await Promise.all([loadDay(), loadManagers()]);
+    if (admin) loadRequests();
   } catch (error) {
     show(error.message, "error");
     showView("no-access-view");

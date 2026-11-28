@@ -1510,6 +1510,7 @@ const handleCreateMatch = async () => {
     });
     showGlobalMessage(result?.mensaje || "Partido creado exitosamente.", "exito");
     dom.crearPartidoForm?.reset();
+    refreshHourOptions();
     syncPitchSection();
     handleCreateButtonState();
     navigateTo("partidos-section");
@@ -4684,7 +4685,7 @@ const checkPitchSlot = () => {
   clearTimeout(slotCheckTimer);
   const pitchId = dom.pitchSelect?.value;
   const dateTime = dom.crearFecha?.value;
-  const detail = dom.pitchDetail;
+  const detail = byId("slot-status");
   if (!detail) return;
   if (!pitchId || !dateTime) {
     detail.classList.add("hidden");
@@ -4703,17 +4704,51 @@ const checkPitchSlot = () => {
   }, 350);
 };
 
+// Turnos por hora: el día y la hora se eligen por separado y se combinan en #fecha ("YYYY-MM-DDTHH:00").
+const syncSlotValue = () => {
+  const day = byId("fecha-dia")?.value;
+  const hour = byId("fecha-hora")?.value;
+  if (!dom.crearFecha) return;
+  dom.crearFecha.value = day && hour ? `${day}T${hour}` : "";
+  dom.crearFecha.dispatchEvent(new Event("input", { bubbles: true }));
+  dom.crearFecha.dispatchEvent(new Event("change", { bubbles: true }));
+};
+
+// Horas para elegir: con cancha aliada, solo las que abre (y las ocupadas deshabilitadas); sin cancha, de 8 a 23.
+const refreshHourOptions = async () => {
+  const select = byId("fecha-hora");
+  const day = byId("fecha-dia")?.value;
+  if (!select) return;
+  const previous = select.value;
+  const pitchId = dom.pitchSelect?.value;
+  let hours = [];
+  if (pitchId && day) {
+    try {
+      const r = await callApiWithRetry(`/partidos/pitches/${encodeURIComponent(pitchId)}/dia?date=${day}`);
+      hours = (r?.horas || []).map((h) => ({ value: h.hora, free: h.libres > 0 }));
+    } catch {
+      hours = [];
+    }
+  }
+  if (!hours.length) {
+    for (let h = 8; h <= 23; h += 1) hours.push({ value: `${String(h).padStart(2, "0")}:00`, free: true });
+  }
+  select.innerHTML = '<option value="">Hora</option>' + hours
+    .map((h) => `<option value="${h.value}" ${h.free ? "" : "disabled"}>${h.value}${h.free ? "" : " · ocupado"}</option>`)
+    .join("");
+  select.value = hours.some((h) => h.value === previous && h.free) ? previous : "";
+  syncSlotValue();
+};
+
 const setupCreateMatchForm = () => {
-  if (dom.crearFecha) {
-    const enforceMinDate = () => {
-      const minDate = new Date(Date.now() + 24 * 60 * 60 * 1000);
-      const pad = (num) => String(num).padStart(2, "0");
-      const formatted = `${minDate.getFullYear()}-${pad(minDate.getMonth() + 1)}-${pad(minDate.getDate())}T${pad(minDate.getHours())}:${pad(minDate.getMinutes())}`;
-      dom.crearFecha.min = formatted;
-    };
-    enforceMinDate();
-    dom.crearFecha.addEventListener("focus", enforceMinDate);
-    dom.crearFecha.addEventListener("blur", handleCreateButtonState);
+  const dayInput = byId("fecha-dia");
+  if (dayInput) {
+    const pad = (num) => String(num).padStart(2, "0");
+    const minDate = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    dayInput.min = `${minDate.getFullYear()}-${pad(minDate.getMonth() + 1)}-${pad(minDate.getDate())}`;
+    dayInput.addEventListener("change", refreshHourOptions);
+    byId("fecha-hora")?.addEventListener("change", syncSlotValue);
+    refreshHourOptions();
   }
   if (dom.crearPartidoForm) {
     dom.crearPartidoForm.addEventListener("submit", (event) => {
@@ -4732,7 +4767,10 @@ const setupCreateMatchForm = () => {
     syncPitchSection();
     handleCreateButtonState();
   });
-  dom.pitchSelect?.addEventListener("change", checkPitchSlot);
+  dom.pitchSelect?.addEventListener("change", () => {
+    refreshHourOptions();
+    checkPitchSlot();
+  });
   dom.crearFecha?.addEventListener("change", checkPitchSlot);
   dom.pitchSelect?.addEventListener("change", () => {
     updatePitchDetail();
