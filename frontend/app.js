@@ -1728,6 +1728,10 @@ if (paymentReturn) {
   };
   const [text, type] = messages[paymentReturn] || messages.error;
   setTimeout(() => showGlobalMessage(text, type), 1200);
+  // El aviso de Mercado Pago puede llegar unos segundos después de la vuelta: volvemos a consultar.
+  if (paymentReturn === "ok" || paymentReturn === "pendiente") {
+    [4000, 10000, 20000].forEach((ms) => setTimeout(() => hydratePayButtons(document), ms));
+  }
 }
 
 let sharedMatchId = (() => {
