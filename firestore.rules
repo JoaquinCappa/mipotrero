@@ -31,7 +31,7 @@ service cloud.firestore {
       return (!('piernaHabil' in d) || d.piernaHabil == null || d.piernaHabil in ['Derecha', 'Izquierda', 'Ambas'])
         && (!('nivel' in d) || d.nivel == null || d.nivel in ['Tranqui', 'Intermedio', 'Competitivo'])
         && (!('zona' in d) || d.zona == null || d.zona in ['Capital', 'Godoy Cruz', 'Guaymallén', 'Las Heras', 'Luján de Cuyo', 'Maipú', 'Lavalle', 'San Martín', 'Rivadavia', 'Junín', 'Santa Rosa', 'La Paz', 'Tunuyán', 'Tupungato', 'San Carlos', 'San Rafael', 'General Alvear', 'Malargüe'])
-        && (!('avatar' in d) || d.avatar == null || d.avatar in ['leon', 'tigre', 'zorro', 'lobo', 'aguila', 'oso', 'panda', 'toro', 'tiburon', 'pulpo', 'pelota', 'guante'])
+        && (!('avatar' in d) || d.avatar == null || d.avatar in ['foca', 'tortuga', 'mujer', 'mujer2', 'hombre', 'hombre2', 'leon', 'tigre', 'zorro', 'lobo', 'aguila', 'oso', 'panda', 'toro', 'tiburon', 'pulpo', 'pelota', 'guante'])
         && (!('descripcion' in d) || d.descripcion == null || (d.descripcion is string && d.descripcion.size() <= 240));
     }
 

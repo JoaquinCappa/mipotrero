@@ -1,4 +1,4 @@
-const CACHE_VERSION = "2026-11-27-02";
+const CACHE_VERSION = "2026-11-28-01";
 const CACHE_NAME = `mi-potrero-static-${CACHE_VERSION}`;
 const ASSETS = [
   "./",
@@ -101,12 +101,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Todo el código (páginas, .js, .css) se pide a la red primero: si no, una página nueva como
+  // turnos.js quedaba guardada vieja para siempre. La caché solo se usa sin conexión.
   const networkFirst =
     request.mode === "navigate" ||
     url.pathname === "/" ||
-    url.pathname.endsWith("/index.html") ||
-    url.pathname.endsWith("/app.js") ||
-    url.pathname.endsWith("/style.css");
+    /\.(html|js|css|webmanifest)$/.test(url.pathname);
 
   if (networkFirst) {
     event.respondWith(

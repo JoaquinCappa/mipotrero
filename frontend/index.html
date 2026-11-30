@@ -331,12 +331,19 @@
                   </div>
 
                   <div class="form-field-group">
-                    <label for="fecha" class="form-label">
-                      Fecha y hora del partido <span class="req-star" aria-hidden="true">*</span>
+                    <span class="form-label" id="label-fecha">
+                      Día y hora del turno <span class="req-star" aria-hidden="true">*</span>
                       <span class="visually-hidden">(campo obligatorio)</span>
-                    </label>
-                    <input type="datetime-local" id="fecha" class="form-input" required aria-required="true" aria-describedby="hint-fecha error-fecha" />
-                    <p class="field-hint" id="hint-fecha">Anticipación mínima: al menos 24 horas antes.</p>
+                    </span>
+                    <!-- Los turnos se cobran por hora: día + hora en punto. #fecha guarda el valor combinado. -->
+                    <div class="slot-picker" role="group" aria-labelledby="label-fecha">
+                      <input type="date" id="fecha-dia" class="form-input" aria-label="Día del partido" required>
+                      <select id="fecha-hora" class="form-input" aria-label="Hora del partido" required>
+                        <option value="">Hora</option>
+                      </select>
+                    </div>
+                    <input type="hidden" id="fecha" aria-describedby="hint-fecha error-fecha" />
+                    <p class="field-hint" id="hint-fecha">Turnos de 1 hora, con al menos 24 horas de anticipación.</p>
                     <p class="field-error hidden" id="error-fecha" role="alert"></p>
                   </div>
                 </div>
@@ -360,6 +367,7 @@
                       <option value="">Elegí la cancha</option>
                     </select>
                     <p id="lugar-partido-detalle" class="pitch-detail hidden"></p>
+                    <p id="slot-status" class="pitch-detail hidden" aria-live="polite"></p>
                     <p class="field-error hidden" id="error-lugar-partido" role="alert"></p>
                   </div>
                 </div>
@@ -586,6 +594,7 @@
                   </div>
 
                   <div class="form-actions">
+                    <button type="button" class="btn-secondary w-100 hidden" id="btn-cancel-team-edit">Cancelar edición</button>
                     <button type="submit" class="btn-primary w-100" id="btn-submit-create-team">
                       Crear y registrar equipo
                     </button>
@@ -786,6 +795,10 @@
             <fieldset class="pf-field">
               <legend>Avatar <small class="pf-legend-hint">(si no querés subir foto)</small></legend>
               <div class="pf-chips pf-avatars" role="radiogroup">
+                <label title="mujer"><input type="radio" name="pf-avatar" value="mujer"><span class="pf-avatar-chip" aria-label="Avatar mujer">👩🏻</span></label>
+                <label title="mujer2"><input type="radio" name="pf-avatar" value="mujer2"><span class="pf-avatar-chip" aria-label="Avatar mujer2">👩🏽</span></label>
+                <label title="hombre"><input type="radio" name="pf-avatar" value="hombre"><span class="pf-avatar-chip" aria-label="Avatar hombre">👨🏻</span></label>
+                <label title="hombre2"><input type="radio" name="pf-avatar" value="hombre2"><span class="pf-avatar-chip" aria-label="Avatar hombre2">👨🏽</span></label>
                 <label title="leon"><input type="radio" name="pf-avatar" value="leon"><span class="pf-avatar-chip" aria-label="Avatar leon">🦁</span></label>
                 <label title="tigre"><input type="radio" name="pf-avatar" value="tigre"><span class="pf-avatar-chip" aria-label="Avatar tigre">🐯</span></label>
                 <label title="zorro"><input type="radio" name="pf-avatar" value="zorro"><span class="pf-avatar-chip" aria-label="Avatar zorro">🦊</span></label>
@@ -798,6 +811,8 @@
                 <label title="pulpo"><input type="radio" name="pf-avatar" value="pulpo"><span class="pf-avatar-chip" aria-label="Avatar pulpo">🐙</span></label>
                 <label title="pelota"><input type="radio" name="pf-avatar" value="pelota"><span class="pf-avatar-chip" aria-label="Avatar pelota">⚽</span></label>
                 <label title="guante"><input type="radio" name="pf-avatar" value="guante"><span class="pf-avatar-chip" aria-label="Avatar guante">🧤</span></label>
+                <label title="foca"><input type="radio" name="pf-avatar" value="foca"><span class="pf-avatar-chip" aria-label="Avatar foca">🦭</span></label>
+                <label title="tortuga"><input type="radio" name="pf-avatar" value="tortuga"><span class="pf-avatar-chip" aria-label="Avatar tortuga">🐢</span></label>
               </div>
             </fieldset>
 
@@ -879,6 +894,9 @@
           </form>
 
           <div class="pf-footer">
+            <a href="/turnos.html" id="link-turnos" class="btn-secondary w-100 link-turnos hidden">
+              <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span> Gestionar turnos de canchas
+            </a>
             <button type="button" id="btn-logout-profile" class="btn-secondary w-100">
               <span class="material-symbols-outlined" aria-hidden="true">logout</span> Cerrar sesión
             </button>

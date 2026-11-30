@@ -2,6 +2,7 @@ const { db, admin } = require('../config/firebase');
 const { FieldValue, Timestamp } = require('firebase-admin/firestore');
 const messaging = admin.messaging();
 const { PITCHES, getPitchById } = require('../data/pitches');
+const { checkSlotAvailable } = require('./turnos.controller');
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -49,6 +50,18 @@ const sanitizeLocation = (incoming) => {
 // Con 3 integrantes ya se puede armar: el resto confirma por convocatoria y los cupos que falten
 // los completan jugadores sueltos.
 const MIN_TEAM_PLAYERS = 3;
+
+// La cancha elegida tiene que estar abierta y con lugar en ese horario (lo gestionan en /turnos.html).
+// shortcut: dos partidos creados en el mismo segundo podrían tomar el último lugar; si pasa seguido, reservar el turno en una transacción.
+const ensureSlotFree = async (location, dateTime) => {
+  if (!location?.id) return;
+  try {
+    await checkSlotAvailable(location.id, dateTime);
+  } catch (error) {
+    if (error?.status) throw new HttpError(error.status, error.message);
+    throw error;
+  }
+};
 
 const ensureTeamHasRequiredPlayers = (teamData, _modality, contextMessage) => {
   if (!Array.isArray(teamData.members) || teamData.members.length < MIN_TEAM_PLAYERS) {
@@ -154,6 +167,10 @@ const createMatch = async (req, res) => {
   if (matchTime < Date.now() - 3 * 60 * 60 * 1000) {
     return res.status(400).json({ mensaje: 'La fecha del partido ya paso.' });
   }
+  // Los turnos de las canchas se cobran por hora: siempre en punto.
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:00$/.test(dateTime)) {
+    return res.status(400).json({ mensaje: 'Los turnos son por hora: elegí una hora en punto (ej. 21:00).' });
+  }
 
   if (isOpenMatch) {
     try {
@@ -161,6 +178,7 @@ const createMatch = async (req, res) => {
       if (modality === 'Futbol 7' && !location) {
         throw new HttpError(400, 'Debes seleccionar una cancha valida para Futbol 7.');
       }
+      await ensureSlotFree(location, dateTime);
       const userDoc = await db.collection('users').doc(uid).get();
       if (!userDoc.exists) throw new HttpError(404, 'Perfil de usuario no encontrado.');
       const creatorName = resolveDisplayName(userDoc.data(), 'Organizador');
@@ -223,6 +241,7 @@ const createMatch = async (req, res) => {
         'Debes seleccionar una cancha valida para Futbol 7.'
       );
     }
+    await ensureSlotFree(location, dateTime);
 
     const creatorName = resolveDisplayName(userDoc.data(), 'Capitan');
 
@@ -436,17 +455,15 @@ const requestIndividualJoin = async (req, res) => {
       .collection('individualRequests')
       .where('matchId', '==', matchId)
       .where('requesterId', '==', uid)
-      .limit(1)
       .get();
 
-    if (!existingRequestSnap.empty) {
-      const currentStatus = existingRequestSnap.docs[0].data()?.status || 'pending';
-      if (currentStatus === 'pending' || currentStatus === 'accepted') {
-        throw new HttpError(
-          400,
-          'Ya enviaste una solicitud para este partido. Espera la respuesta del capitan.'
-        );
-      }
+    // 'left' / 'withdrawn' / 'rejected' pueden volver a pedir lugar; pendiente o aceptada, no.
+    const hasActiveRequest = existingRequestSnap.docs.some((d) => ['pending', 'accepted'].includes(d.data()?.status || 'pending'));
+    if (hasActiveRequest) {
+      throw new HttpError(
+        400,
+        'Ya enviaste una solicitud para este partido. Espera la respuesta del capitan.'
+      );
     }
 
     const requesterName = resolveDisplayName(userData, 'Jugador');
@@ -678,6 +695,166 @@ const respondCallUp = async (req, res) => {
   }
 };
 
+/**
+ * Bajarse de un partido: jugador suelto, compañero convocado que dijo "Voy",
+ * capitán rival (baja a todo su equipo) o solicitud pendiente.
+ * El organizador no se baja: cancela el partido.
+ */
+const leaveMatch = async (req, res) => {
+  const uid = req.user.uid;
+  const matchId = String(req.body?.matchId || '').trim();
+  if (!matchId) return res.status(400).json({ mensaje: 'matchId es requerido.' });
+
+  const matchRef = db.collection('matches').doc(matchId);
+  try {
+    // Solicitudes individuales de este jugador para el partido (pendiente o aceptada).
+    const requestsSnap = await db.collection('individualRequests')
+      .where('matchId', '==', matchId)
+      .where('requesterId', '==', uid)
+      .get();
+    const activeRequests = requestsSnap.docs.filter((d) => ['pending', 'accepted'].includes(d.data().status));
+    const pendingCallUps = [];
+    let result = null;
+    let organizerId = null;
+    let matchLabel = 'el partido';
+
+    await db.runTransaction(async (transaction) => {
+      const matchDoc = await transaction.get(matchRef);
+      if (!matchDoc.exists) throw new HttpError(404, 'Partido no encontrado.');
+      const match = matchDoc.data();
+      organizerId = match.teamA?.captainId || null;
+      matchLabel = `${match.modality || 'el partido'} de ${match.teamA?.name || 'tu organizador'}`;
+      if (match.status === 'cancelled') throw new HttpError(400, 'El partido ya está cancelado.');
+      if (match.teamA?.captainId === uid) {
+        throw new HttpError(400, 'Sos quien organiza: si no se juega, cancelá el partido.');
+      }
+      const capacity = getMatchCapacity(match);
+      const confirmed = getConfirmedPlayers(match);
+      const reopen = (next) => (match.status === 'full' && (!capacity || next < capacity) ? 'open' : match.status);
+
+      const players = Array.isArray(match.individualPlayers) ? match.individualPlayers : [];
+      if (players.some((p) => p?.userId === uid)) {
+        const next = Math.max(confirmed - 1, 0);
+        transaction.update(matchRef, {
+          individualPlayers: players.filter((p) => p?.userId !== uid),
+          confirmedPlayers: next,
+          status: reopen(next),
+        });
+        activeRequests.forEach((d) => transaction.update(d.ref, { status: 'left', resolvedAt: FieldValue.serverTimestamp() }));
+        result = 'individual';
+        return;
+      }
+
+      if (match.teamB?.captainId === uid) {
+        const next = Math.max(confirmed - (Number(match.teamB.playerCount) || 0), 0);
+        transaction.update(matchRef, { teamB: null, confirmedPlayers: next, status: reopen(next) });
+        pendingCallUps.push('teamB');
+        result = 'team';
+        return;
+      }
+
+      const side = ['teamA', 'teamB'].find((s) => Array.isArray(match[s]?.confirmedIds) && match[s].confirmedIds.includes(uid));
+      if (side) {
+        const next = Math.max(confirmed - 1, 0);
+        transaction.update(matchRef, {
+          [`${side}.confirmedIds`]: FieldValue.arrayRemove(uid),
+          [`${side}.playerCount`]: Math.max((Number(match[side].playerCount) || 1) - 1, 0),
+          confirmedPlayers: next,
+          status: reopen(next),
+        });
+        transaction.update(db.collection('matchConfirmations').doc(`${matchId}_${uid}`), { status: 'left' });
+        result = 'teammate';
+        return;
+      }
+
+      const pending = activeRequests.filter((d) => d.data().status === 'pending');
+      if (pending.length) {
+        pending.forEach((d) => transaction.update(d.ref, { status: 'withdrawn', resolvedAt: FieldValue.serverTimestamp() }));
+        result = 'request';
+        return;
+      }
+      throw new HttpError(400, 'No estás anotado en este partido.');
+    });
+
+    // Si bajó a su equipo, las convocatorias de ese equipo ya no sirven.
+    if (pendingCallUps.length) {
+      const snap = await db.collection('matchConfirmations')
+        .where('matchId', '==', matchId)
+        .where('side', '==', 'teamB')
+        .get();
+      const batch = db.batch();
+      snap.docs.filter((d) => ['pending', 'accepted'].includes(d.data().status))
+        .forEach((d) => batch.update(d.ref, { status: 'cancelled' }));
+      await batch.commit();
+    }
+
+    if (organizerId && result !== 'request') {
+      const userSnap = await db.collection('users').doc(uid).get();
+      const who = resolveDisplayName(userSnap.data(), 'Un jugador');
+      await sendPushToUser(organizerId, {
+        title: result === 'team' ? 'Un equipo se bajó de tu partido' : 'Se liberó un lugar en tu partido',
+        body: result === 'team' ? `${who} bajó a su equipo de ${matchLabel}.` : `${who} no va a poder jugar ${matchLabel}.`,
+        data: { type: 'matchLeft', matchId },
+      });
+    }
+
+    const mensajes = {
+      individual: 'Listo, te bajaste del partido. Avisamos al organizador.',
+      teammate: 'Listo, te bajaste del partido. Avisamos al organizador.',
+      team: 'Tu equipo se bajó del partido. Avisamos al organizador.',
+      request: 'Cancelaste tu solicitud.',
+    };
+    return res.status(200).json({ mensaje: mensajes[result], resultado: result });
+  } catch (error) {
+    return sendError(res, error, 'No se pudo bajar del partido.');
+  }
+};
+
+// ---- Recordatorios (los corre una función programada cada 30 minutos) ----
+// dateTime se guarda en hora de Mendoza sin zona: UTC-3 fijo (Argentina no tiene horario de verano).
+const matchTimeMs = (dateTime) => Date.parse(`${dateTime}:00-03:00`);
+const arString = (ms) => new Date(ms - 3 * 60 * 60 * 1000).toISOString().slice(0, 16);
+
+const matchParticipants = (match) => {
+  const ids = new Set();
+  ['teamA', 'teamB'].forEach((side) => {
+    const team = match[side];
+    if (!team) return;
+    if (Array.isArray(team.confirmedIds) && team.confirmedIds.length) team.confirmedIds.forEach((id) => ids.add(id));
+    else if (team.captainId) ids.add(team.captainId);
+  });
+  (match.individualPlayers || []).forEach((p) => p?.userId && ids.add(p.userId));
+  return [...ids].filter(Boolean);
+};
+
+const sendMatchReminders = async (nowMs = Date.now()) => {
+  const snap = await db.collection('matches')
+    .where('status', 'in', ['open', 'full'])
+    .where('dateTime', '>=', arString(nowMs))
+    .where('dateTime', '<=', arString(nowMs + 25 * 60 * 60 * 1000))
+    .get();
+  let sent = 0;
+  for (const doc of snap.docs) {
+    const match = doc.data();
+    const hoursTo = (matchTimeMs(match.dateTime) - nowMs) / 36e5;
+    if (!Number.isFinite(hoursTo) || hoursTo < 0) continue;
+    let kind = null;
+    if (hoursTo <= 2 && !match.reminded2h) kind = '2h';
+    else if (hoursTo <= 24 && hoursTo > 2 && !match.reminded24h) kind = '24h';
+    if (!kind) continue;
+    const hora = match.dateTime.slice(11, 16);
+    const lugar = match.location?.name || 'la cancha';
+    const payload = kind === '2h'
+      ? { title: 'En 2 horas jugás ⚽', body: `${match.modality || 'Partido'} a las ${hora} en ${lugar}. ¡No te olvides!` }
+      : { title: 'Mañana jugás ⚽', body: `${match.modality || 'Partido'} a las ${hora} en ${lugar}. Si no podés, bajate para liberar el lugar.` };
+    const people = matchParticipants(match);
+    await Promise.all(people.map((uid) => sendPushToUser(uid, { ...payload, data: { type: `reminder${kind}`, matchId: doc.id } })));
+    await doc.ref.update(kind === '2h' ? { reminded2h: true, reminded24h: true } : { reminded24h: true });
+    sent += people.length;
+  }
+  return { matches: snap.size, sent };
+};
+
 const cancelMatch = async (req, res) => {
   const uid = req.user.uid;
   const matchId = String(req.body?.matchId || '').trim();
@@ -756,7 +933,13 @@ const cancelMatch = async (req, res) => {
  */
 const listPublicMatches = async (_req, res) => {
   try {
-    const snapshot = await db.collection('matches').where('status', '==', 'open').limit(50).get();
+    // Hora de Mendoza (UTC-3, sin horario de verano) en el formato de dateTime.
+    const nowAR = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 16);
+    const snapshot = await db.collection('matches')
+      .where('status', '==', 'open')
+      .where('dateTime', '>=', nowAR)
+      .limit(50)
+      .get();
     const now = Date.now();
     const matches = snapshot.docs
       .map((doc) => ({ id: doc.id, ...doc.data() }))
@@ -787,6 +970,8 @@ const listPublicMatches = async (_req, res) => {
 };
 
 module.exports = {
+  sendMatchReminders,
+  leaveMatch,
   respondCallUp,
   listPublicMatches,
   cancelMatch,

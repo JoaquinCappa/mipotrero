@@ -285,7 +285,7 @@ const buildTeamShieldPlaceholder = (name, color) => {
 };
 
 // Avatares genéricos (animales y cosas de fútbol) para quien no sube foto.
-const PLAYER_AVATARS = { leon: "🦁", tigre: "🐯", zorro: "🦊", lobo: "🐺", aguila: "🦅", oso: "🐻", panda: "🐼", toro: "🐂", tiburon: "🦈", pulpo: "🐙", pelota: "⚽", guante: "🧤" };
+const PLAYER_AVATARS = { foca: "🦭", tortuga: "🐢", mujer: "👩🏻", mujer2: "👩🏽", hombre: "👨🏻", hombre2: "👨🏽", leon: "🦁", tigre: "🐯", zorro: "🦊", lobo: "🐺", aguila: "🦅", oso: "🐻", panda: "🐼", toro: "🐂", tiburon: "🦈", pulpo: "🐙", pelota: "⚽", guante: "🧤" };
 const AVATAR_COLORS = ["#10b981", "#3b82f6", "#f59e0b", "#ef4444", "#8b5cf6", "#14b8a6"];
 const buildAvatarSrc = (avatarId) => {
   const emoji = PLAYER_AVATARS[avatarId];
@@ -445,6 +445,12 @@ const normalizeAnyPhone = (value) => {
   const trimmed = value.trim();
   if (!trimmed) return "";
   return normalizePhoneInput(trimmed) || trimmed;
+};
+
+// Fecha local en el mismo formato que guarda el formulario ("2026-12-05T21:00"): sirve para filtrar en Firestore.
+const localDateTimeString = (date = new Date()) => {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
 const isMatchExpired = (match) => {
@@ -1504,6 +1510,7 @@ const handleCreateMatch = async () => {
     });
     showGlobalMessage(result?.mensaje || "Partido creado exitosamente.", "exito");
     dom.crearPartidoForm?.reset();
+    refreshHourOptions();
     syncPitchSection();
     handleCreateButtonState();
     navigateTo("partidos-section");
@@ -1668,6 +1675,65 @@ const renderShareButton = (match) => `
   </a>`;
 
 // ?partido=ID: partido que alguien compartió; se abre apenas cargan los partidos.
+// ---- Cobro online (Mercado Pago). Si no está activado, no se muestra nada. ----
+const hydratePayButtons = async (container) => {
+  const slots = [...(container?.querySelectorAll(".pay-slot") || [])];
+  if (!slots.length) return;
+  try {
+    const ids = slots.map((s) => s.dataset.matchId).join(",");
+    const { activo, pagos } = await callApiWithRetry(`/pagos/estado?matchIds=${encodeURIComponent(ids)}`);
+    if (!activo) return;
+    slots.forEach((slot) => {
+      const status = pagos?.[slot.dataset.matchId];
+      if (status === "approved") {
+        slot.innerHTML = '<p class="pay-done">✓ Pagaste tu lugar</p>';
+        return;
+      }
+      const pending = status === "pending" ? '<p class="form-hint">Si ya pagaste, puede tardar unos minutos en confirmarse.</p>' : "";
+      slot.innerHTML = `${pending}<button type="button" class="btn-primary btn-pay" data-match-id="${escapeHtml(slot.dataset.matchId)}">💳 Pagar mi lugar ${formatPesos(slot.dataset.amount)}</button>`;
+    });
+  } catch (error) {
+    console.warn("No se pudo consultar el estado de pago:", error);
+  }
+};
+
+document.addEventListener("click", async (event) => {
+  const btn = event.target.closest(".btn-pay");
+  if (!btn) return;
+  btn.disabled = true;
+  btn.textContent = "Abriendo Mercado Pago...";
+  try {
+    const { url } = await callApiWithRetry("/pagos/checkout", { method: "POST", body: { matchId: btn.dataset.matchId } });
+    if (url) window.location.href = url;
+  } catch (error) {
+    showGlobalMessage(error?.data?.mensaje || "No se pudo iniciar el pago.", "error");
+    btn.disabled = false;
+    btn.textContent = "💳 Pagar mi lugar";
+  }
+});
+
+// Vuelta de Mercado Pago: ?pago=ok|pendiente|error
+const paymentReturn = (() => {
+  try {
+    return new URLSearchParams(window.location.search).get("pago");
+  } catch {
+    return null;
+  }
+})();
+if (paymentReturn) {
+  const messages = {
+    ok: ["¡Pago recibido! En unos segundos aparece como pagado.", "exito"],
+    pendiente: ["Tu pago quedó pendiente. Te avisamos cuando se acredite.", "info"],
+    error: ["El pago no se completó. Podés intentarlo de nuevo desde Mis partidos.", "error"]
+  };
+  const [text, type] = messages[paymentReturn] || messages.error;
+  setTimeout(() => showGlobalMessage(text, type), 1200);
+  // El aviso de Mercado Pago puede llegar unos segundos después de la vuelta: volvemos a consultar.
+  if (paymentReturn === "ok" || paymentReturn === "pendiente") {
+    [4000, 10000, 20000].forEach((ms) => setTimeout(() => hydratePayButtons(document), ms));
+  }
+}
+
 let sharedMatchId = (() => {
   try {
     return new URLSearchParams(window.location.search).get("partido");
@@ -2146,7 +2212,11 @@ const subscribeAvailableMatches = () => {
     unsubscribeAvailableMatches = null;
   }
   unsubscribeAvailableMatches = onSnapshot(
-    collection(db, "matches"),
+    query(
+      collection(db, "matches"),
+      where("status", "==", "open"),
+      where("dateTime", ">=", localDateTimeString())
+    ),
     async (snapshot) => {
       const matches = [];
       snapshot.forEach((docSnap) => {
@@ -2285,6 +2355,7 @@ const subscribeUserMatches = () => {
           ${match.requestMessage ? `<p class="form-hint">Tu mensaje enviado: "${escapeHtml(match.requestMessage)}"</p>` : ""}
           <div class="join-notice-box">
             <p>ℹ️ Tu solicitud está en revisión por el capitán del partido. No estás confirmado hasta que sea aprobada.</p>
+            <button type="button" class="btn-danger btn-danger-outline btn-leave-match" data-match-id="${escapeHtml(match.id)}" data-kind="request">Cancelar solicitud</button>
           </div>
         </div>`;
     }
@@ -2328,6 +2399,14 @@ const subscribeUserMatches = () => {
         <p>Equipo B: ${teamB}</p>
         ${renderIndividuals(match)}
         ${renderStatusBlock(status)}
+        ${(() => {
+          // Lugar para "Pagar mi lugar": lo completa hydratePayButtons si el cobro online está activo.
+          const counts = match.isIndividualPlayer || match.isCaptainA || match.isCaptainB
+            || [match.teamA, match.teamB].some((t) => Array.isArray(t?.confirmedIds) && t.confirmedIds.includes(currentUserId));
+          return counts && !status.isCancelled && Number(match.perPlayerCost) > 0
+            ? `<div class="pay-slot" data-match-id="${escapeHtml(match.id)}" data-amount="${Number(match.perPlayerCost)}"></div>`
+            : "";
+        })()}
         ${
           !status.isCancelled && !status.isCompleted && !status.isFull ? renderShareButton(match) : ""
         }
@@ -2336,6 +2415,19 @@ const subscribeUserMatches = () => {
             ? `<button type="button" class="btn-danger btn-danger-outline btn-cancel-match" data-match-id="${escapeHtml(match.id)}">Cancelar partido</button>`
             : ""
         }
+        ${(() => {
+          if (match.isCaptainA || status.isCancelled || status.isCompleted) return "";
+          const confirmedTeammate = [match.teamA, match.teamB].some(
+            (t) => Array.isArray(t?.confirmedIds) && t.confirmedIds.includes(currentUserId)
+          );
+          if (match.isCaptainB) {
+            return `<button type="button" class="btn-danger btn-danger-outline btn-leave-match" data-match-id="${escapeHtml(match.id)}" data-kind="team">Bajar a mi equipo</button>`;
+          }
+          if (match.isIndividualPlayer || confirmedTeammate) {
+            return `<button type="button" class="btn-danger btn-danger-outline btn-leave-match" data-match-id="${escapeHtml(match.id)}" data-kind="player">Bajarme del partido</button>`;
+          }
+          return "";
+        })()}
       </div>`;
   };
 
@@ -2453,6 +2545,7 @@ const subscribeUserMatches = () => {
     }
 
     list.innerHTML = allItems.map((item) => renderUserCard(item)).join("");
+    hydratePayButtons(list);
 
     if (adminContainer) {
       if (!isAdminUser) {
@@ -2472,7 +2565,11 @@ const subscribeUserMatches = () => {
   });
 
   unsubscribeUserMatches = onSnapshot(
-    collection(db, "matches"),
+    query(
+      collection(db, "matches"),
+      where("status", "in", ["open", "full", "cancelled"]),
+      where("dateTime", ">=", `${localDateTimeString().slice(0, 10)}T00:00`)
+    ),
     (snapshot) => {
       confirmedMatches = [];
       snapshot.forEach((docSnap) => {
@@ -3040,6 +3137,9 @@ const loadUserTeamsForProfile = async (force = false) => {
           ? `<div class="captain-tools-bar">
                <button type="button" class="btn-invite-player" data-team-id="${escapeHtml(team.id)}" data-team-name="${teamName}">
                  + Invitar jugador
+               </button>
+               <button type="button" class="btn-secondary btn-edit-team" data-team-id="${escapeHtml(team.id)}">
+                 🎨 Personalizar equipo
                </button>
              </div>`
           : "";
@@ -3795,6 +3895,10 @@ const handleProfilePhotoSelected = async () => {
   }
 };
 
+// Personalizar equipo: el mismo formulario de "Crear equipo" en modo edición.
+let editingTeamId = null;
+let startTeamEdit = () => {};
+
 const setupCreateTeamForm = () => {
   if (!dom.createTeamForm) return;
 
@@ -3821,6 +3925,46 @@ const setupCreateTeamForm = () => {
       dom.previewTeamCaptainName.textContent = `${capName} (Capitán)`;
     }
   };
+
+  const submitLabel = () => (editingTeamId ? "Guardar cambios del equipo" : "Crear y registrar equipo");
+  const setShieldPreview = (url) => {
+    if (dom.previewTeamShieldImg) {
+      dom.previewTeamShieldImg.src = url || "";
+      dom.previewTeamShieldImg.classList.toggle("hidden", !url);
+    }
+    dom.previewTeamShieldFallback?.classList.toggle("hidden", Boolean(url));
+  };
+  const exitTeamEdit = () => {
+    editingTeamId = null;
+    dom.createTeamForm.reset();
+    if (dom.createTeamShield) dom.createTeamShield.value = "";
+    setShieldPreview(null);
+    byId("btn-cancel-team-edit")?.classList.add("hidden");
+    const submit = byId("btn-submit-create-team");
+    if (submit) submit.textContent = submitLabel();
+    updateLivePreview();
+  };
+  startTeamEdit = (team) => {
+    if (!team) return;
+    editingTeamId = team.id;
+    if (dom.createTeamName) dom.createTeamName.value = team.name || "";
+    if (dom.createTeamDescription) dom.createTeamDescription.value = team.description || "";
+    if (dom.createTeamColorName) dom.createTeamColorName.value = team.jerseyColorText || "";
+    if (dom.createTeamColor) dom.createTeamColor.value = formatTeamColor(team.jerseyColor) || "#12643a";
+    if (dom.createTeamShield) dom.createTeamShield.value = "";
+    setShieldPreview(team.shieldUrl || null);
+    byId("btn-cancel-team-edit")?.classList.remove("hidden");
+    const submit = byId("btn-submit-create-team");
+    if (submit) submit.textContent = submitLabel();
+    updateLivePreview();
+    switchTeamsTab("crear");
+    dom.createTeamName?.focus();
+    showGlobalMessage(`Editando ${team.name}. Cambiá lo que quieras y guardá.`, "info");
+  };
+  byId("btn-cancel-team-edit")?.addEventListener("click", () => {
+    exitTeamEdit();
+    switchTeamsTab("mis-equipos");
+  });
 
   dom.createTeamName?.addEventListener("input", () => {
     if (dom.errorTeamName) dom.errorTeamName.textContent = "";
@@ -3904,7 +4048,7 @@ const setupCreateTeamForm = () => {
     isCreatingTeam = true;
     if (submitBtn) {
       submitBtn.disabled = true;
-      submitBtn.textContent = "Creando equipo...";
+      submitBtn.textContent = editingTeamId ? "Guardando..." : "Creando equipo...";
     }
 
     try {
@@ -3933,12 +4077,15 @@ const setupCreateTeamForm = () => {
         body.shieldUrl = shieldUrl;
       }
 
-      const result = await callApiWithRetry("/equipos", {
-        method: "POST",
+      const wasEditing = Boolean(editingTeamId);
+      const result = await callApiWithRetry(wasEditing ? `/equipos/${encodeURIComponent(editingTeamId)}` : "/equipos", {
+        method: wasEditing ? "PATCH" : "POST",
         body
       });
 
-      showGlobalMessage(result?.mensaje || "¡Equipo creado exitosamente!", "exito");
+      showGlobalMessage(result?.mensaje || (wasEditing ? "Equipo actualizado." : "¡Equipo creado exitosamente!"), "exito");
+      editingTeamId = null;
+      byId("btn-cancel-team-edit")?.classList.add("hidden");
       dom.createTeamForm.reset();
       if (dom.createTeamColorPreview) dom.createTeamColorPreview.textContent = "#12643a";
       if (dom.createTeamShield) dom.createTeamShield.value = "";
@@ -3971,7 +4118,7 @@ const setupCreateTeamForm = () => {
       isCreatingTeam = false;
       if (submitBtn) {
         submitBtn.disabled = false;
-        submitBtn.textContent = "Crear y registrar equipo";
+        submitBtn.textContent = submitLabel();
       }
     }
   });
@@ -4600,17 +4747,76 @@ const handleCreateButtonState = () => {
   }
 };
 
+// Al elegir cancha + horario, avisar si el turno está libre (lo gestionan las canchas en /turnos.html).
+let slotCheckTimer = null;
+const checkPitchSlot = () => {
+  clearTimeout(slotCheckTimer);
+  const pitchId = dom.pitchSelect?.value;
+  const dateTime = dom.crearFecha?.value;
+  const detail = byId("slot-status");
+  if (!detail) return;
+  if (!pitchId || !dateTime) {
+    detail.classList.add("hidden");
+    return;
+  }
+  slotCheckTimer = setTimeout(async () => {
+    try {
+      const r = await callApiWithRetry(`/partidos/pitches/${encodeURIComponent(pitchId)}/disponible?dateTime=${encodeURIComponent(dateTime)}`);
+      detail.textContent = r?.disponible ? "✓ Turno libre en esa cancha." : `✗ ${r?.motivo || "Ese turno no está disponible."}`;
+      detail.classList.toggle("slot-busy", !r?.disponible);
+      detail.classList.toggle("slot-free", Boolean(r?.disponible));
+      detail.classList.remove("hidden");
+    } catch {
+      detail.classList.add("hidden");
+    }
+  }, 350);
+};
+
+// Turnos por hora: el día y la hora se eligen por separado y se combinan en #fecha ("YYYY-MM-DDTHH:00").
+const syncSlotValue = () => {
+  const day = byId("fecha-dia")?.value;
+  const hour = byId("fecha-hora")?.value;
+  if (!dom.crearFecha) return;
+  dom.crearFecha.value = day && hour ? `${day}T${hour}` : "";
+  dom.crearFecha.dispatchEvent(new Event("input", { bubbles: true }));
+  dom.crearFecha.dispatchEvent(new Event("change", { bubbles: true }));
+};
+
+// Horas para elegir: con cancha aliada, solo las que abre (y las ocupadas deshabilitadas); sin cancha, de 8 a 23.
+const refreshHourOptions = async () => {
+  const select = byId("fecha-hora");
+  const day = byId("fecha-dia")?.value;
+  if (!select) return;
+  const previous = select.value;
+  const pitchId = dom.pitchSelect?.value;
+  let hours = [];
+  if (pitchId && day) {
+    try {
+      const r = await callApiWithRetry(`/partidos/pitches/${encodeURIComponent(pitchId)}/dia?date=${day}`);
+      hours = (r?.horas || []).map((h) => ({ value: h.hora, free: h.libres > 0 }));
+    } catch {
+      hours = [];
+    }
+  }
+  if (!hours.length) {
+    for (let h = 8; h <= 23; h += 1) hours.push({ value: `${String(h).padStart(2, "0")}:00`, free: true });
+  }
+  select.innerHTML = '<option value="">Hora</option>' + hours
+    .map((h) => `<option value="${h.value}" ${h.free ? "" : "disabled"}>${h.value}${h.free ? "" : " · ocupado"}</option>`)
+    .join("");
+  select.value = hours.some((h) => h.value === previous && h.free) ? previous : "";
+  syncSlotValue();
+};
+
 const setupCreateMatchForm = () => {
-  if (dom.crearFecha) {
-    const enforceMinDate = () => {
-      const minDate = new Date(Date.now() + 24 * 60 * 60 * 1000);
-      const pad = (num) => String(num).padStart(2, "0");
-      const formatted = `${minDate.getFullYear()}-${pad(minDate.getMonth() + 1)}-${pad(minDate.getDate())}T${pad(minDate.getHours())}:${pad(minDate.getMinutes())}`;
-      dom.crearFecha.min = formatted;
-    };
-    enforceMinDate();
-    dom.crearFecha.addEventListener("focus", enforceMinDate);
-    dom.crearFecha.addEventListener("blur", handleCreateButtonState);
+  const dayInput = byId("fecha-dia");
+  if (dayInput) {
+    const pad = (num) => String(num).padStart(2, "0");
+    const minDate = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    dayInput.min = `${minDate.getFullYear()}-${pad(minDate.getMonth() + 1)}-${pad(minDate.getDate())}`;
+    dayInput.addEventListener("change", refreshHourOptions);
+    byId("fecha-hora")?.addEventListener("change", syncSlotValue);
+    refreshHourOptions();
   }
   if (dom.crearPartidoForm) {
     dom.crearPartidoForm.addEventListener("submit", (event) => {
@@ -4629,6 +4835,11 @@ const setupCreateMatchForm = () => {
     syncPitchSection();
     handleCreateButtonState();
   });
+  dom.pitchSelect?.addEventListener("change", () => {
+    refreshHourOptions();
+    checkPitchSlot();
+  });
+  dom.crearFecha?.addEventListener("change", checkPitchSlot);
   dom.pitchSelect?.addEventListener("change", () => {
     updatePitchDetail();
     handleCreateButtonState();
@@ -4664,7 +4875,34 @@ const setupCardActions = () => {
   document.addEventListener("click", async (event) => {
     const leaveBtn = event.target.closest(".btn-leave-team");
     const cancelBtn = event.target.closest(".btn-cancel-match");
-    if (!leaveBtn && !cancelBtn) return;
+    const leaveMatchBtn = event.target.closest(".btn-leave-match");
+    const editTeamBtn = event.target.closest(".btn-edit-team");
+    if (!leaveBtn && !cancelBtn && !leaveMatchBtn && !editTeamBtn) return;
+
+    if (editTeamBtn) {
+      const team = (userTeamsCache || []).find((t) => t.id === editTeamBtn.dataset.teamId);
+      startTeamEdit(team);
+      return;
+    }
+
+    if (leaveMatchBtn) {
+      const kind = leaveMatchBtn.dataset.kind;
+      const question = kind === "request"
+        ? "¿Cancelar tu solicitud para este partido?"
+        : kind === "team"
+        ? "¿Bajar a tu equipo del partido? El partido vuelve a buscar rival y avisamos al organizador."
+        : "¿Bajarte del partido? Se libera tu lugar y avisamos al organizador.";
+      if (!window.confirm(question)) return;
+      leaveMatchBtn.disabled = true;
+      try {
+        const result = await callApiWithRetry("/partidos/leave", { method: "POST", body: { matchId: leaveMatchBtn.dataset.matchId } });
+        showGlobalMessage(result?.mensaje || "Listo.", "exito");
+      } catch (error) {
+        showGlobalMessage(error?.data?.mensaje || "No se pudo completar.", "error");
+        leaveMatchBtn.disabled = false;
+      }
+      return;
+    }
 
     if (leaveBtn) {
       const { teamId, teamName, owner, members } = leaveBtn.dataset;
@@ -4951,6 +5189,9 @@ const setupAuthObserver = () => {
       toggleAppView(true);
       await refreshProfile();
       updateEmailVerifyNotice();
+      callApiWithRetry("/turnos/mis-canchas")
+        .then((r) => byId("link-turnos")?.classList.toggle("hidden", !(r?.canchas?.length)))
+        .catch(() => byId("link-turnos")?.classList.add("hidden"));
       hasLoadedInitialData = false;
       await loadAllData(true);
     } else {

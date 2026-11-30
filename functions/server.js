@@ -3,6 +3,7 @@ const cors = require('cors');
 const apiRoutes = require('./routes/index');
 const { getEnvironmentInfo } = require('./config/firebase');
 const verifyAppCheck = require('./middleware/appCheck.middleware');
+const { handleWebhook } = require('./controllers/pagos.controller');
 
 const normalizeOrigin = (value) => {
   if (!value || typeof value !== 'string') return '';
@@ -77,6 +78,8 @@ app.use((_req, res, next) => {
   next();
 });
 
+// Aviso de Mercado Pago: público y sin App Check (lo llama Mercado Pago, no la app).
+app.post('/api/v1/pagos/webhook', handleWebhook);
 app.use('/api/v1', verifyAppCheck, apiRoutes);
 
 app.get('/', (_req, res) => {

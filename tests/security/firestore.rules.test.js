@@ -71,7 +71,7 @@ async function main() {
       aliceDb.collection('users').doc('alice').update({ nivel: 'Leyenda absoluta' })
     );
     await assertSucceeds(
-      aliceDb.collection('users').doc('alice').update({ zona: 'Godoy Cruz', avatar: 'tigre' })
+      aliceDb.collection('users').doc('alice').update({ zona: 'Godoy Cruz', avatar: 'foca' })
     );
     await assertFails(
       aliceDb.collection('users').doc('alice').update({ avatar: 'dragon-dorado' })
