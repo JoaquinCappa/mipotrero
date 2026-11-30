@@ -12,8 +12,7 @@ setGlobalOptions({ region: 'us-central1' });
 
 const app = require('./server');
 // Cobro online (Mercado Pago): solo en los proyectos que ya tienen cargado el secreto MP_ACCESS_TOKEN.
-// Para producción: cargar el secreto en mi-potrero-82 y agregarlo a esta lista.
-const PROJECTS_WITH_PAYMENTS = ['mi-potrero-pruebas'];
+const PROJECTS_WITH_PAYMENTS = ['mi-potrero-pruebas', 'mi-potrero-82'];
 const withPayments = PROJECTS_WITH_PAYMENTS.includes(process.env.GCLOUD_PROJECT);
 exports.api = onRequest(withPayments ? { secrets: ['MP_ACCESS_TOKEN'] } : {}, app);
 
