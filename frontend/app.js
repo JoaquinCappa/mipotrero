@@ -1690,7 +1690,8 @@ const hydratePayButtons = async (container) => {
         return;
       }
       const pending = status === "pending" ? '<p class="form-hint">Si ya pagaste, puede tardar unos minutos en confirmarse.</p>' : "";
-      slot.innerHTML = `${pending}<button type="button" class="btn-primary btn-pay" data-match-id="${escapeHtml(slot.dataset.matchId)}">💳 Pagar mi lugar ${formatPesos(slot.dataset.amount)}</button>`;
+      slot.innerHTML = `${pending}<button type="button" class="btn-primary btn-pay" data-match-id="${escapeHtml(slot.dataset.matchId)}">💳 Pagar mi lugar ${formatPesos(slot.dataset.amount)}</button>
+        <p class="form-hint">Si te bajás con 24 h o más de anticipación, o se cancela el partido, te devolvemos el pago.</p>`;
     });
   } catch (error) {
     console.warn("No se pudo consultar el estado de pago:", error);
@@ -4890,8 +4891,8 @@ const setupCardActions = () => {
       const question = kind === "request"
         ? "¿Cancelar tu solicitud para este partido?"
         : kind === "team"
-        ? "¿Bajar a tu equipo del partido? El partido vuelve a buscar rival y avisamos al organizador."
-        : "¿Bajarte del partido? Se libera tu lugar y avisamos al organizador.";
+        ? "¿Bajar a tu equipo del partido? El partido vuelve a buscar rival y avisamos al organizador.\nSi pagaron online: con 24 h o más de anticipación se les devuelve; con menos, no."
+        : "¿Bajarte del partido? Se libera tu lugar y avisamos al organizador.\nSi pagaste online: con 24 h o más de anticipación te lo devolvemos; con menos, no.";
       if (!window.confirm(question)) return;
       leaveMatchBtn.disabled = true;
       try {
@@ -4926,7 +4927,7 @@ const setupCardActions = () => {
       return;
     }
 
-    if (!window.confirm("¿Cancelar este partido? Vamos a avisar al rival y a los jugadores anotados.")) return;
+    if (!window.confirm("¿Cancelar este partido? Vamos a avisar al rival y a los jugadores anotados.\nA quienes pagaron online se les devuelve el pago completo.")) return;
     cancelBtn.disabled = true;
     try {
       const result = await callApiWithRetry("/partidos/cancel", { method: "POST", body: { matchId: cancelBtn.dataset.matchId } });
