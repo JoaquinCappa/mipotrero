@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Botón de arrepentimiento · Mi Potrero</title>
+  <meta name="description" content="Pedí la revocación de una compra hecha en Mi Potrero.">
+  <link rel="icon" href="icons/app-icon-32.png" sizes="32x32">
+  <script src="config/env.config.js"></script>
+  <style>
+    :root { --bg: #0b1320; --card: #131d2e; --text: #e5e7eb; --muted: #94a3b8; --brand: #10b981; --line: #24324a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 620px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+    a { color: var(--brand); }
+    h1 { font-size: 1.8rem; margin: 0.5rem 0 0.25rem; }
+    .back { display: inline-block; margin-bottom: 1rem; text-decoration: none; }
+    form, .done { background: var(--card); border-radius: 14px; padding: 1.25rem; margin-top: 1rem; }
+    label { display: block; font-weight: 600; margin: 0.9rem 0 0.3rem; }
+    .hint { color: var(--muted); font-size: 0.9rem; font-weight: normal; }
+    input, textarea { width: 100%; padding: 0.7rem 0.8rem; border-radius: 10px; border: 1px solid var(--line); background: #0e1726; color: var(--text); font: inherit; }
+    input:focus, textarea:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+    button { margin-top: 1.2rem; width: 100%; padding: 0.85rem; border: 0; border-radius: 10px; background: var(--brand); color: #04120c; font: inherit; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .error { color: #fca5a5; margin: 0.75rem 0 0; }
+    .code { font-size: 1.3rem; font-weight: 700; color: var(--brand); letter-spacing: 0.04em; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="back" href="/">← Volver a Mi Potrero</a>
+    <h1>Botón de arrepentimiento</h1>
+    <p>Si pagaste un lugar en un partido y querés revocar la compra, completá este formulario. No hace falta iniciar sesión. Te damos un código de pedido y te escribimos por mail para hacer la devolución.</p>
+    <p class="hint">Si el partido todavía no se jugó, también podés bajarte desde <strong>Mis partidos</strong>: con 24 h o más de anticipación la devolución es automática. Más info en los <a href="/terminos.html">términos y condiciones</a>.</p>
+
+    <form id="form" novalidate>
+      <label for="nombre">Nombre y apellido</label>
+      <input id="nombre" name="nombre" autocomplete="name" maxlength="80" required>
+
+      <label for="email">Email <span class="hint">(para responderte)</span></label>
+      <input id="email" name="email" type="email" autocomplete="email" maxlength="120" required>
+
+      <label for="fechaPago">Fecha del pago <span class="hint">(opcional)</span></label>
+      <input id="fechaPago" name="fechaPago" type="date">
+
+      <label for="detalle">¿Qué compra querés revocar? <span class="hint">(partido, cancha, día y hora, o número de pago de Mercado Pago)</span></label>
+      <textarea id="detalle" name="detalle" rows="4" maxlength="500"></textarea>
+
+      <button type="submit" id="send">Enviar pedido</button>
+      <p class="error" id="error" role="alert" hidden></p>
+    </form>
+
+    <div class="done" id="done" hidden>
+      <p>Recibimos tu pedido. Tu código es:</p>
+      <p class="code" id="code"></p>
+      <p id="done-msg"></p>
+      <p class="hint">Guardalo: te lo vamos a pedir para identificar tu caso.</p>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { initializeAppCheck, ReCaptchaV3Provider, getToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app-check.js";
+
+    let appCheck = null;
+    try {
+      const config = typeof window.__firebase_config === "string" ? JSON.parse(window.__firebase_config) : null;
+      if (config && window.__app_check_site_key) {
+        appCheck = initializeAppCheck(initializeApp(config), { provider: new ReCaptchaV3Provider(window.__app_check_site_key) });
+      }
+    } catch (error) {
+      console.warn("App Check no disponible:", error);
+    }
+
+    const $ = (id) => document.getElementById(id);
+    $("form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      $("error").hidden = true;
+      $("send").disabled = true;
+      try {
+        const headers = { "Content-Type": "application/json" };
+        if (appCheck) {
+          try { const { token } = await getToken(appCheck); if (token) headers["X-Firebase-AppCheck"] = token; } catch {}
+        }
+        const body = Object.fromEntries(["nombre", "email", "fechaPago", "detalle"].map((k) => [k, $(k).value]));
+        const res = await fetch(`${window.__api_base}/pagos/arrepentimiento`, { method: "POST", headers, body: JSON.stringify(body) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.mensaje || "No se pudo enviar. Escribinos a mipotrero.oficial@gmail.com.");
+        $("code").textContent = data.codigo;
+        $("done-msg").textContent = `Te vamos a escribir a ${body.email.trim()} para gestionar la devolución.`;
+        $("form").hidden = true;
+        $("done").hidden = false;
+      } catch (error) {
+        $("error").textContent = error.message;
+        $("error").hidden = false;
+        $("send").disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

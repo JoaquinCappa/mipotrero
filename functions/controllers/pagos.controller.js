@@ -244,14 +244,55 @@ const countApprovedPayments = async (matchId, userIds) => {
   return docs.filter((d) => d.data().status === 'approved').length;
 };
 
+// POST /pagos/arrepentimiento (público, sin cuenta): botón de arrepentimiento (Res. 424/2020).
+// Guarda el pedido y devuelve un código; la devolución la gestiona Mi Potrero a mano desde el panel.
+const requestWithdrawal = async (req, res) => {
+  try {
+    const clean = (v, max) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, max);
+    const nombre = clean(req.body?.nombre, 80);
+    const email = clean(req.body?.email, 120).toLowerCase();
+    const detalle = clean(req.body?.detalle, 500);
+    const fechaPago = clean(req.body?.fechaPago, 10);
+    if (nombre.length < 2) throw new HttpError(400, 'Escribí tu nombre.');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, 'Escribí un email válido para responderte.');
+    if (fechaPago && !/^\d{4}-\d{2}-\d{2}$/.test(fechaPago)) throw new HttpError(400, 'Fecha de pago inválida.');
+    const codigo = `ARR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    await db.collection('withdrawalRequests').doc(codigo).set({
+      codigo, nombre, email, detalle, fechaPago: fechaPago || null, status: 'pending', createdAt: FieldValue.serverTimestamp(),
+    });
+    return res.status(201).json({ codigo, mensaje: `Recibimos tu pedido. Tu código es ${codigo}. Te escribimos a ${email} para gestionar la devolución.` });
+  } catch (error) {
+    return sendError(res, error, 'No se pudo registrar el pedido. Escribinos por mail o WhatsApp.');
+  }
+};
+
+// POST /pagos/admin/arrepentimiento/:codigo (Mi Potrero): marcar el pedido como resuelto
+const resolveWithdrawal = async (req, res) => {
+  try {
+    if (!isAdmin(req.user)) throw new HttpError(403, 'Solo el equipo de Mi Potrero resuelve estos pedidos.');
+    const ref = db.collection('withdrawalRequests').doc(String(req.params.codigo || ''));
+    const snap = await ref.get();
+    if (!snap.exists) throw new HttpError(404, 'Pedido no encontrado.');
+    await ref.update({ status: 'resolved', resolvedBy: req.user.uid, resolvedAt: FieldValue.serverTimestamp() });
+    return res.status(200).json({ mensaje: 'Pedido marcado como resuelto.' });
+  } catch (error) {
+    return sendError(res, error, 'No se pudo actualizar el pedido.');
+  }
+};
+
 // GET /pagos/admin  (Mi Potrero): cobrado y adeudado a cada cancha
 const adminSummary = async (req, res) => {
   try {
     if (!isAdmin(req.user)) throw new HttpError(403, 'Solo el equipo de Mi Potrero ve los pagos.');
-    const [snap, refundedSnap] = await Promise.all([
+    const [snap, refundedSnap, withdrawalsSnap] = await Promise.all([
       db.collection('payments').where('status', '==', 'approved').limit(2000).get(),
       db.collection('payments').where('status', '==', 'refunded').limit(2000).get(),
+      db.collection('withdrawalRequests').where('status', '==', 'pending').limit(100).get(),
     ]);
+    const arrepentimientos = withdrawalsSnap.docs.map((d) => {
+      const w = d.data();
+      return { codigo: w.codigo, nombre: w.nombre, email: w.email, detalle: w.detalle, fechaPago: w.fechaPago };
+    });
     const porCancha = {};
     let total = 0;
     const devolucionesPendientes = [];
@@ -270,7 +311,7 @@ const adminSummary = async (req, res) => {
       total += Number(p.paidAmount || p.amount) || 0;
     });
     const devuelto = refundedSnap.docs.reduce((s, d) => s + (Number(d.data().paidAmount || d.data().amount) || 0), 0);
-    return res.status(200).json({ activo: paymentsEnabled(), total, canchas: Object.values(porCancha), devuelto, devolucionesPendientes });
+    return res.status(200).json({ activo: paymentsEnabled(), total, canchas: Object.values(porCancha), devuelto, devolucionesPendientes, arrepentimientos });
   } catch (error) {
     return sendError(res, error, 'No se pudieron cargar los pagos.');
   }
@@ -302,6 +343,6 @@ const settlePitch = async (req, res) => {
 };
 
 module.exports = {
-  getStatus, createCheckout, handleWebhook, adminSummary, settlePitch, paymentsEnabled,
+  getStatus, createCheckout, handleWebhook, adminSummary, settlePitch, paymentsEnabled, requestWithdrawal, resolveWithdrawal,
   refundMatchPayments, countApprovedPayments, canRefundOnLeave, REFUND_MIN_HOURS,
 };

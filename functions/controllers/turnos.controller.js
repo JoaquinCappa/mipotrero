@@ -214,39 +214,46 @@ const updateConfig = async (req, res) => {
   }
 };
 
-// POST /turnos/:pitchId/encargados { uid, action: 'add' | 'remove' }  (solo admin)
-const updateManagers = async (req, res) => {
+// GET /turnos/duenos (solo admin): cada dueño/encargado con las canchas que maneja
+const listOwners = async (req, res) => {
   try {
-    if (!isAdmin(req.user)) throw new HttpError(403, 'Solo el equipo de Mi Potrero asigna encargados.');
-    const pitch = await loadPitch(req.params.pitchId);
-    const uid = String(req.body?.uid || '').trim();
-    const action = req.body?.action;
-    if (!uid || !['add', 'remove'].includes(action)) throw new HttpError(400, 'Datos inválidos.');
-    if (action === 'add') {
-      const userSnap = await db.collection('users').doc(uid).get();
-      if (!userSnap.exists) throw new HttpError(404, 'No encontramos a ese usuario.');
-    }
-    await db.collection('pitches').doc(pitch.id).set({
-      managers: action === 'add' ? FieldValue.arrayUnion(uid) : FieldValue.arrayRemove(uid),
-      updatedAt: FieldValue.serverTimestamp(),
-    }, { merge: true });
-    return res.status(200).json({ mensaje: action === 'add' ? 'Encargado agregado.' : 'Encargado quitado.' });
+    if (!isAdmin(req.user)) throw new HttpError(403, 'Solo el equipo de Mi Potrero ve los dueños.');
+    const all = await Promise.all(PITCHES.map((p) => loadPitch(p.id)));
+    const byUid = {};
+    all.forEach((p) => p.managers.forEach((uid) => { (byUid[uid] = byUid[uid] || []).push(p.id); }));
+    const docs = await Promise.all(Object.keys(byUid).map((id) => db.collection('users').doc(id).get()));
+    return res.status(200).json({
+      canchas: all.map((p) => ({ id: p.id, name: p.name })),
+      duenos: docs.map((d) => ({ uid: d.id, nombre: d.exists ? d.data().nombre || 'Usuario' : '(usuario borrado)', canchas: byUid[d.id] })),
+    });
   } catch (error) {
-    return sendError(res, error, 'No se pudieron actualizar los encargados.');
+    return sendError(res, error, 'No se pudieron cargar los dueños.');
   }
 };
 
-// GET /turnos/:pitchId/encargados (solo admin): nombres de los encargados
-const listManagers = async (req, res) => {
+// PUT /turnos/duenos/:uid { canchas: [pitchId...] } (solo admin): deja al usuario como dueño de exactamente esas canchas
+const setOwnerPitches = async (req, res) => {
   try {
-    if (!isAdmin(req.user)) throw new HttpError(403, 'Solo el equipo de Mi Potrero ve los encargados.');
-    const pitch = await loadPitch(req.params.pitchId);
-    const docs = await Promise.all(pitch.managers.map((id) => db.collection('users').doc(id).get()));
+    if (!isAdmin(req.user)) throw new HttpError(403, 'Solo el equipo de Mi Potrero asigna dueños.');
+    const uid = String(req.params.uid || '').trim();
+    const wanted = Array.isArray(req.body?.canchas) ? [...new Set(req.body.canchas.map(String))] : null;
+    if (!uid || !wanted) throw new HttpError(400, 'Datos inválidos.');
+    if (wanted.some((id) => !getPitchById(id))) throw new HttpError(400, 'Hay una cancha que no existe.');
+    if (wanted.length) {
+      const userSnap = await db.collection('users').doc(uid).get();
+      if (!userSnap.exists) throw new HttpError(404, 'No encontramos a ese usuario.');
+    }
+    const batch = db.batch();
+    PITCHES.forEach((p) => batch.set(db.collection('pitches').doc(p.id), {
+      managers: wanted.includes(p.id) ? FieldValue.arrayUnion(uid) : FieldValue.arrayRemove(uid),
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true }));
+    await batch.commit();
     return res.status(200).json({
-      encargados: docs.map((d) => ({ uid: d.id, nombre: d.exists ? d.data().nombre || 'Usuario' : '(usuario borrado)' })),
+      mensaje: wanted.length ? `Listo: ahora maneja ${wanted.length} cancha(s).` : 'Listo: ya no maneja ninguna cancha.',
     });
   } catch (error) {
-    return sendError(res, error, 'No se pudieron cargar los encargados.');
+    return sendError(res, error, 'No se pudieron guardar las canchas del dueño.');
   }
 };
 
@@ -436,8 +443,8 @@ module.exports = {
   getDay,
   setBlock,
   updateConfig,
-  updateManagers,
-  listManagers,
+  listOwners,
+  setOwnerPitches,
   getSlotAvailability,
   HttpError,
 };
