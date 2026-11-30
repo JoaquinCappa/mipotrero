@@ -128,7 +128,11 @@ const createCheckout = async (req, res) => {
       pitchName: match.location?.name || null,
       matchDateTime: match.dateTime || null,
       preferenceId: preference.id || null,
-      status: existing.exists ? existing.data().status : 'pending',
+      // Si se había bajado (pago anulado o devuelto) y volvió a anotarse, arranca de cero.
+      status: existing.exists && !existing.data().voided ? existing.data().status : 'pending',
+      voided: false,
+      refundReason: FieldValue.delete(),
+      refundError: FieldValue.delete(),
       settled: false,
       createdAt: existing.exists ? existing.data().createdAt : FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
@@ -168,6 +172,8 @@ const handleWebhook = async (req, res) => {
       paidAt: status === 'approved' ? FieldValue.serverTimestamp() : snap.data().paidAt || null,
       updatedAt: FieldValue.serverTimestamp(),
     });
+    // Pagó después de que se cancelara el partido o de bajarse: se devuelve.
+    if (status === 'approved' && amountOk && snap.data().voided) await refundOne(await docRef.get(), snap.data().refundReason || 'cancelado');
     return res.status(200).send('ok');
   } catch (error) {
     console.error('Error en webhook de Mercado Pago:', error.message);
@@ -176,14 +182,85 @@ const handleWebhook = async (req, res) => {
   }
 };
 
+// ---- Devoluciones ----
+// Regla: si se cancela el partido se devuelve a todos; si un jugador se baja, solo con 24 h o más de anticipación.
+// La comisión de Mercado Pago la absorbe Mi Potrero (devolución total).
+const REFUND_MIN_HOURS = 24;
+const hoursUntil = (dateTime, nowMs = Date.now()) => (Date.parse(`${dateTime}:00-03:00`) - nowMs) / 36e5;
+const canRefundOnLeave = (dateTime, nowMs = Date.now()) => hoursUntil(dateTime, nowMs) >= REFUND_MIN_HOURS;
+
+const paymentDocs = async (matchId, userIds) => {
+  if (!userIds) return (await db.collection('payments').where('matchId', '==', matchId).get()).docs;
+  const snaps = await Promise.all(userIds.map((u) => db.collection('payments').doc(paymentId(matchId, u)).get()));
+  return snaps.filter((s) => s.exists);
+};
+
+const refundOne = async (doc, reason) => {
+  const p = doc.data();
+  if (p.status !== 'approved' || !p.mpPaymentId) {
+    // Todavía no se acreditó: si después se aprueba, el webhook la devuelve.
+    if (['pending', 'review'].includes(p.status)) await doc.ref.update({ voided: true, refundReason: reason, updatedAt: FieldValue.serverTimestamp() });
+    return null;
+  }
+  try {
+    const refund = await mpFetch(`/v1/payments/${encodeURIComponent(p.mpPaymentId)}/refunds`, {
+      method: 'POST',
+      headers: { 'X-Idempotency-Key': `refund-${doc.id}` },
+      body: '{}',
+    });
+    await doc.ref.update({
+      status: 'refunded', voided: true, refundReason: reason, refundId: String(refund.id || ''), refundError: FieldValue.delete(),
+      refundedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+    });
+    return { ok: true, amount: Number(p.paidAmount || p.amount) || 0 };
+  } catch (error) {
+    // Queda aprobada y marcada: aparece en el panel como devolución pendiente.
+    await doc.ref.update({ voided: true, refundReason: reason, refundError: error.message, updatedAt: FieldValue.serverTimestamp() });
+    return { ok: false, amount: Number(p.paidAmount || p.amount) || 0 };
+  }
+};
+
+// Devuelve los pagos de un partido (de todos o de algunos jugadores). Nunca tira error: el partido ya cambió.
+const refundMatchPayments = async ({ matchId, userIds = null, reason }) => {
+  const out = { devueltos: 0, fallidos: 0, monto: 0 };
+  if (!paymentsEnabled()) return out;
+  try {
+    const docs = await paymentDocs(matchId, userIds);
+    for (const doc of docs) {
+      const r = await refundOne(doc, reason);
+      if (!r) continue;
+      if (r.ok) { out.devueltos += 1; out.monto += r.amount; } else out.fallidos += 1;
+    }
+  } catch (error) {
+    console.error('No se pudieron devolver los pagos del partido', matchId, error.message);
+  }
+  return out;
+};
+
+// Cuántos de estos jugadores ya pagaron (para avisar que no se devuelve).
+const countApprovedPayments = async (matchId, userIds) => {
+  if (!paymentsEnabled()) return 0;
+  const docs = await paymentDocs(matchId, userIds).catch(() => []);
+  return docs.filter((d) => d.data().status === 'approved').length;
+};
+
 // GET /pagos/admin  (Mi Potrero): cobrado y adeudado a cada cancha
 const adminSummary = async (req, res) => {
   try {
     if (!isAdmin(req.user)) throw new HttpError(403, 'Solo el equipo de Mi Potrero ve los pagos.');
-    const snap = await db.collection('payments').where('status', '==', 'approved').limit(2000).get();
+    const [snap, refundedSnap] = await Promise.all([
+      db.collection('payments').where('status', '==', 'approved').limit(2000).get(),
+      db.collection('payments').where('status', '==', 'refunded').limit(2000).get(),
+    ]);
     const porCancha = {};
     let total = 0;
+    const devolucionesPendientes = [];
     snap.docs.forEach((d) => {
+      if (d.data().voided) {
+        const p = d.data();
+        devolucionesPendientes.push({ cancha: p.pitchName || 'Sin cancha aliada', partido: p.matchDateTime || '', monto: Number(p.paidAmount || p.amount) || 0, mpPaymentId: p.mpPaymentId || null });
+        return;
+      }
       const p = d.data();
       const key = p.pitchId || 'sin-cancha';
       porCancha[key] = porCancha[key] || { pitchId: p.pitchId || null, cancha: p.pitchName || 'Sin cancha aliada', cobrado: 0, aPagar: 0, pagos: 0 };
@@ -192,7 +269,8 @@ const adminSummary = async (req, res) => {
       if (!p.settled) porCancha[key].aPagar += Number(p.paidAmount || p.amount) || 0;
       total += Number(p.paidAmount || p.amount) || 0;
     });
-    return res.status(200).json({ activo: paymentsEnabled(), total, canchas: Object.values(porCancha) });
+    const devuelto = refundedSnap.docs.reduce((s, d) => s + (Number(d.data().paidAmount || d.data().amount) || 0), 0);
+    return res.status(200).json({ activo: paymentsEnabled(), total, canchas: Object.values(porCancha), devuelto, devolucionesPendientes });
   } catch (error) {
     return sendError(res, error, 'No se pudieron cargar los pagos.');
   }
@@ -208,7 +286,7 @@ const settlePitch = async (req, res) => {
       .where('pitchId', '==', pitchId)
       .where('status', '==', 'approved')
       .get();
-    const pending = snap.docs.filter((d) => !d.data().settled);
+    const pending = snap.docs.filter((d) => !d.data().settled && !d.data().voided);
     if (!pending.length) throw new HttpError(400, 'No hay nada pendiente de pagar a esa cancha.');
     const total = pending.reduce((sum, d) => sum + (Number(d.data().paidAmount || d.data().amount) || 0), 0);
     for (let i = 0; i < pending.length; i += 400) {
@@ -223,4 +301,7 @@ const settlePitch = async (req, res) => {
   }
 };
 
-module.exports = { getStatus, createCheckout, handleWebhook, adminSummary, settlePitch, paymentsEnabled };
+module.exports = {
+  getStatus, createCheckout, handleWebhook, adminSummary, settlePitch, paymentsEnabled,
+  refundMatchPayments, countApprovedPayments, canRefundOnLeave, REFUND_MIN_HOURS,
+};

@@ -3,6 +3,7 @@ const { FieldValue, Timestamp } = require('firebase-admin/firestore');
 const messaging = admin.messaging();
 const { PITCHES, getPitchById } = require('../data/pitches');
 const { checkSlotAvailable } = require('./turnos.controller');
+const { refundMatchPayments, countApprovedPayments, canRefundOnLeave, REFUND_MIN_HOURS } = require('./pagos.controller');
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -717,12 +718,15 @@ const leaveMatch = async (req, res) => {
     let result = null;
     let organizerId = null;
     let matchLabel = 'el partido';
+    let leavers = [];
+    let matchDateTime = null;
 
     await db.runTransaction(async (transaction) => {
       const matchDoc = await transaction.get(matchRef);
       if (!matchDoc.exists) throw new HttpError(404, 'Partido no encontrado.');
       const match = matchDoc.data();
       organizerId = match.teamA?.captainId || null;
+      matchDateTime = match.dateTime || null;
       matchLabel = `${match.modality || 'el partido'} de ${match.teamA?.name || 'tu organizador'}`;
       if (match.status === 'cancelled') throw new HttpError(400, 'El partido ya está cancelado.');
       if (match.teamA?.captainId === uid) {
@@ -741,6 +745,7 @@ const leaveMatch = async (req, res) => {
           status: reopen(next),
         });
         activeRequests.forEach((d) => transaction.update(d.ref, { status: 'left', resolvedAt: FieldValue.serverTimestamp() }));
+        leavers = [uid];
         result = 'individual';
         return;
       }
@@ -749,6 +754,7 @@ const leaveMatch = async (req, res) => {
         const next = Math.max(confirmed - (Number(match.teamB.playerCount) || 0), 0);
         transaction.update(matchRef, { teamB: null, confirmedPlayers: next, status: reopen(next) });
         pendingCallUps.push('teamB');
+        leavers = [...new Set([uid, ...(match.teamB.confirmedIds || [])])];
         result = 'team';
         return;
       }
@@ -763,6 +769,7 @@ const leaveMatch = async (req, res) => {
           status: reopen(next),
         });
         transaction.update(db.collection('matchConfirmations').doc(`${matchId}_${uid}`), { status: 'left' });
+        leavers = [uid];
         result = 'teammate';
         return;
       }
@@ -798,13 +805,25 @@ const leaveMatch = async (req, res) => {
       });
     }
 
+    // Devolución: solo si se baja con 24 h o más de anticipación.
+    let pago = '';
+    if (leavers.length && matchDateTime) {
+      if (canRefundOnLeave(matchDateTime)) {
+        const r = await refundMatchPayments({ matchId, userIds: leavers, reason: 'baja' });
+        if (r.devueltos) pago = ` Te devolvimos $${r.monto.toLocaleString('es-AR')} por Mercado Pago (puede tardar unos días en verse).`;
+        if (r.fallidos) pago += ' La devolución quedó pendiente: la hacemos a mano y te avisamos.';
+      } else if (await countApprovedPayments(matchId, leavers)) {
+        pago = ` Como faltan menos de ${REFUND_MIN_HOURS} h, el pago no se devuelve.`;
+      }
+    }
+
     const mensajes = {
       individual: 'Listo, te bajaste del partido. Avisamos al organizador.',
       teammate: 'Listo, te bajaste del partido. Avisamos al organizador.',
       team: 'Tu equipo se bajó del partido. Avisamos al organizador.',
       request: 'Cancelaste tu solicitud.',
     };
-    return res.status(200).json({ mensaje: mensajes[result], resultado: result });
+    return res.status(200).json({ mensaje: mensajes[result] + pago, resultado: result });
   } catch (error) {
     return sendError(res, error, 'No se pudo bajar del partido.');
   }
@@ -921,7 +940,10 @@ const cancelMatch = async (req, res) => {
       data: { type: 'matchCancelled', matchId },
     })));
 
-    return res.status(200).json({ mensaje: 'Partido cancelado. Avisamos a los jugadores.' });
+    // Si se cancela, se devuelve a todos los que pagaron (sin importar cuánto falte).
+    const r = await refundMatchPayments({ matchId, reason: 'cancelado' });
+    const pago = r.devueltos ? ` Devolvimos ${r.devueltos} pago(s) por Mercado Pago.` : '';
+    return res.status(200).json({ mensaje: `Partido cancelado. Avisamos a los jugadores.${pago}` });
   } catch (error) {
     return sendError(res, error, 'No se pudo cancelar el partido.');
   }

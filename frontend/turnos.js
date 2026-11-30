@@ -123,8 +123,11 @@ const loadPayments = async () => {
         ${c.aPagar > 0 && c.pitchId ? `<button type="button" class="btn btn-small btn-settle" data-pitch="${esc(c.pitchId)}" data-name="${esc(c.cancha)}" data-amount="${esc(c.aPagar)}">Marcar pagado</button>` : '<span class="muted">al día</span>'}</li>`).join("")
       : '<li class="muted">Todavía no hay pagos.</li>';
     box.innerHTML = `<div class="tiles"><div class="tile"><strong>${esc(money(p.total))}</strong><span>cobrado en total</span></div>
-      <div class="tile"><strong>${esc(money(owed))}</strong><span>falta pagar a las canchas</span></div></div>
-      <ul class="bars">${rows}</ul>`;
+      <div class="tile"><strong>${esc(money(owed))}</strong><span>falta pagar a las canchas</span></div>
+      <div class="tile"><strong>${esc(money(p.devuelto))}</strong><span>devuelto a jugadores</span></div></div>
+      <ul class="bars">${rows}</ul>
+      ${(p.devolucionesPendientes || []).length ? `<p style="margin-top:0.75rem"><strong>Devoluciones para hacer a mano</strong> (Mercado Pago no las aceptó; hacelas desde tu cuenta de MP):</p>
+      <ul class="bars">${p.devolucionesPendientes.map((d) => `<li><span>${esc(d.cancha)} · ${esc(String(d.partido).replace("T", " "))}<br><span class="muted">pago MP ${esc(d.mpPaymentId || "-")}</span></span><strong>${esc(money(d.monto))}</strong></li>`).join("")}</ul>` : ""}`;
     box.querySelectorAll(".btn-settle").forEach((b) => b.addEventListener("click", async () => {
       if (!window.confirm(`¿Ya le pagaste ${money(b.dataset.amount)} a ${b.dataset.name}? Se marca todo lo cobrado hasta ahora como pagado.`)) return;
       b.disabled = true;
