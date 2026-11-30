@@ -127,7 +127,20 @@ const loadPayments = async () => {
       <div class="tile"><strong>${esc(money(p.devuelto))}</strong><span>devuelto a jugadores</span></div></div>
       <ul class="bars">${rows}</ul>
       ${(p.devolucionesPendientes || []).length ? `<p style="margin-top:0.75rem"><strong>Devoluciones para hacer a mano</strong> (Mercado Pago no las aceptó; hacelas desde tu cuenta de MP):</p>
-      <ul class="bars">${p.devolucionesPendientes.map((d) => `<li><span>${esc(d.cancha)} · ${esc(String(d.partido).replace("T", " "))}<br><span class="muted">pago MP ${esc(d.mpPaymentId || "-")}</span></span><strong>${esc(money(d.monto))}</strong></li>`).join("")}</ul>` : ""}`;
+      <ul class="bars">${p.devolucionesPendientes.map((d) => `<li><span>${esc(d.cancha)} · ${esc(String(d.partido).replace("T", " "))}<br><span class="muted">pago MP ${esc(d.mpPaymentId || "-")}</span></span><strong>${esc(money(d.monto))}</strong></li>`).join("")}</ul>` : ""}
+      ${(p.arrepentimientos || []).length ? `<p style="margin-top:0.75rem"><strong>Pedidos de arrepentimiento</strong> (respondé por mail y devolvé desde Mercado Pago):</p>
+      <ul class="bars">${p.arrepentimientos.map((a) => `<li><span><strong>${esc(a.codigo)}</strong> · ${esc(a.nombre)} · <a href="mailto:${esc(a.email)}">${esc(a.email)}</a><br><span class="muted">${esc(a.fechaPago || "sin fecha")} · ${esc(a.detalle || "sin detalle")}</span></span>
+        <button type="button" class="btn btn-small btn-withdrawal" data-code="${esc(a.codigo)}">Marcar resuelto</button></li>`).join("")}</ul>` : ""}`;
+    box.querySelectorAll(".btn-withdrawal").forEach((b) => b.addEventListener("click", async () => {
+      b.disabled = true;
+      try {
+        show((await api(`/pagos/admin/arrepentimiento/${encodeURIComponent(b.dataset.code)}`, { method: "POST" })).mensaje);
+        await loadPayments();
+      } catch (error) {
+        show(error.message, "error");
+        b.disabled = false;
+      }
+    }));
     box.querySelectorAll(".btn-settle").forEach((b) => b.addEventListener("click", async () => {
       if (!window.confirm(`¿Ya le pagaste ${money(b.dataset.amount)} a ${b.dataset.name}? Se marca todo lo cobrado hasta ahora como pagado.`)) return;
       b.disabled = true;
@@ -279,29 +292,51 @@ const fillConfig = () => {
   $("cfg-price").value = p.price;
 };
 
+// Dueños: una fila por persona con una casilla por cancha.
+let owners = { canchas: [], duenos: [] };
+const renderOwners = () => {
+  $("managers-list").innerHTML = owners.duenos.length
+    ? owners.duenos.map((d) => `<li class="owner-row" data-uid="${esc(d.uid)}" style="display:block">
+        <strong>${esc(d.nombre)}</strong>
+        <div style="display:flex;flex-wrap:wrap;gap:0.25rem 1rem;margin:0.35rem 0">
+          ${owners.canchas.map((c) => `<label style="display:flex;align-items:center;gap:0.35rem;font-weight:normal">
+            <input type="checkbox" value="${esc(c.id)}" ${d.canchas.includes(c.id) ? "checked" : ""}> ${esc(c.name)}</label>`).join("")}
+        </div>
+        <button type="button" class="btn btn-small btn-save-owner">Guardar</button>
+      </li>`).join("")
+    : '<li class="muted">Todavía no hay dueños asignados.</li>';
+  $("managers-list").querySelectorAll(".btn-save-owner").forEach((b) => b.addEventListener("click", async () => {
+    const row = b.closest(".owner-row");
+    const canchas = [...row.querySelectorAll("input:checked")].map((i) => i.value);
+    b.disabled = true;
+    try {
+      const res = await api(`/turnos/duenos/${encodeURIComponent(row.dataset.uid)}`, { method: "PUT", body: { canchas } });
+      show(res.mensaje);
+      await loadManagers();
+    } catch (error) {
+      show(error.message, "error");
+      b.disabled = false;
+    }
+  }));
+};
+
 const loadManagers = async () => {
   if (!state.admin) return;
   try {
-    const { encargados } = await api(`/turnos/${encodeURIComponent(state.pitchId)}/encargados`);
-    $("managers-list").innerHTML = encargados.length
-      ? encargados.map((e) => `<li><span>${esc(e.nombre)}</span><button type="button" class="btn btn-small btn-remove-manager" data-uid="${esc(e.uid)}">Quitar</button></li>`).join("")
-      : '<li class="muted">Sin encargados todavía.</li>';
-    $("managers-list").querySelectorAll(".btn-remove-manager").forEach((b) => b.addEventListener("click", () => setManager(b.dataset.uid, "remove")));
+    owners = await api("/turnos/duenos");
+    renderOwners();
   } catch (error) {
     $("managers-list").innerHTML = `<li class="muted">${esc(error.message)}</li>`;
   }
 };
 
-const setManager = async (uid, action) => {
-  try {
-    const res = await api(`/turnos/${encodeURIComponent(state.pitchId)}/encargados`, { method: "POST", body: { uid, action } });
-    show(res.mensaje);
-    $("manager-search").value = "";
-    $("manager-results").innerHTML = "";
-    await loadManagers();
-  } catch (error) {
-    show(error.message, "error");
-  }
+// Agregar a alguien de la búsqueda: aparece con las casillas vacías hasta que se guarde.
+const setManager = (uid, _action, nombre = "Usuario") => {
+  if (!owners.duenos.some((d) => d.uid === uid)) owners.duenos.unshift({ uid, nombre, canchas: [] });
+  $("manager-search").value = "";
+  $("manager-results").innerHTML = "";
+  renderOwners();
+  show("Marcá sus canchas y tocá Guardar.");
 };
 
 let searchTimer = null;
@@ -316,9 +351,9 @@ $("manager-search").addEventListener("input", () => {
     try {
       const players = await api(`/equipos/players/search?query=${encodeURIComponent(q)}`);
       $("manager-results").innerHTML = players.length
-        ? players.map((p) => `<button type="button" class="btn btn-small" data-uid="${esc(p.uid)}">+ ${esc(p.nombre)}</button>`).join("")
+        ? players.map((p) => `<button type="button" class="btn btn-small" data-uid="${esc(p.uid)}" data-name="${esc(p.nombre)}">+ ${esc(p.nombre)}</button>`).join("")
         : '<p class="muted">No encontramos a nadie con ese nombre.</p>';
-      $("manager-results").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setManager(b.dataset.uid, "add")));
+      $("manager-results").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setManager(b.dataset.uid, "add", b.dataset.name)));
     } catch (error) {
       $("manager-results").innerHTML = `<p class="muted">${esc(error.message)}</p>`;
     }

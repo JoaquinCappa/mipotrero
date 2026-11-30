@@ -6544,3 +6544,17 @@ a.link-turnos.hidden {
   color: #34d399;
   font-weight: 700;
 }
+
+/* Links legales del pie (botón de arrepentimiento visible, Res. 424/2020) */
+.footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgba(248, 250, 244, 0.12);
+  font-size: 0.9rem;
+}
+.footer-legal a { color: #cbd5c8; text-decoration: underline; text-underline-offset: 3px; }
+.footer-legal a:hover, .footer-legal a:focus-visible { color: #fff; }
+.footer-legal .footer-legal-highlight { color: #7ce2a6; font-weight: 700; }
