@@ -1682,13 +1682,13 @@ const hydratePayButtons = async (container) => {
   try {
     const ids = slots.map((s) => s.dataset.matchId).join(",");
     const { activo, pagos } = await callApiWithRetry(`/pagos/estado?matchIds=${encodeURIComponent(ids)}`);
-    if (!activo) return;
     slots.forEach((slot) => {
       const status = pagos?.[slot.dataset.matchId];
       if (status === "approved") {
         slot.innerHTML = '<p class="pay-done">✓ Pagaste tu lugar</p>';
         return;
       }
+      if (!activo) return; // pago online apagado o sin configurar: sin botón
       const pending = status === "pending" ? '<p class="form-hint">Si ya pagaste, puede tardar unos minutos en confirmarse.</p>' : "";
       slot.innerHTML = `${pending}<button type="button" class="btn-primary btn-pay" data-match-id="${escapeHtml(slot.dataset.matchId)}">💳 Pagar mi lugar ${formatPesos(slot.dataset.amount)}</button>
         <p class="form-hint">Si te bajás con 24 h o más de anticipación, o se cancela el partido, te devolvemos el pago.</p>`;
