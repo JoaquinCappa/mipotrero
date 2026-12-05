@@ -3807,6 +3807,10 @@ const saveProfileExtras = async (event) => {
     showGlobalMessage("Ingresa una edad valida (10 a 90).", "info");
     return;
   }
+  if (age !== null && typeof currentUserAge === "number" && (age < 18) !== (currentUserAge < 18)) {
+    showGlobalMessage("Para pasar de menor a mayor de 18 (o al revés) escribinos por WhatsApp.", "info");
+    return;
+  }
   try {
     const checked = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value || null;
     const updates = {
@@ -3816,10 +3820,10 @@ const saveProfileExtras = async (event) => {
       nivel: checked("pf-level"),
       zona: byId("profile-zone")?.value || null,
       avatar: checked("pf-avatar"),
-      edad: age,
-      age,
       updatedAt: Date.now()
     };
+    // Vaciar el campo deja la edad que ya estaba (las reglas no dejan borrarla).
+    if (age !== null) Object.assign(updates, { edad: age, age });
     // Elegir un avatar nuevo reemplaza la foto subida.
     if (updates.avatar && updates.avatar !== currentUserAvatar) updates.photoUrl = null;
     await Promise.all([
@@ -3828,7 +3832,7 @@ const saveProfileExtras = async (event) => {
     ]);
     currentUserAvatar = updates.avatar;
     if (updates.photoUrl === null) currentUserPhotoUrl = null;
-    currentUserAge = age;
+    if (age !== null) currentUserAge = age;
     updateProfileCard({
       posicion: position,
       descripcion: description,
@@ -3837,7 +3841,7 @@ const saveProfileExtras = async (event) => {
       zona: updates.zona,
       photoUrl: currentUserPhotoUrl,
       nombre: currentUserName,
-      edad: age
+      edad: currentUserAge
     });
     if (dom.profileFeedback) {
       dom.profileFeedback.textContent = "Perfil actualizado.";

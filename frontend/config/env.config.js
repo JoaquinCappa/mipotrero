@@ -234,6 +234,14 @@
     isProduction: activeConfig.isProduction
   };
 
+  // Pruebas y local tienen datos falsos: que Google no los muestre.
+  if (!activeConfig.isProduction && global.document?.head) {
+    const robots = global.document.createElement('meta');
+    robots.name = 'robots';
+    robots.content = 'noindex, nofollow';
+    global.document.head.appendChild(robots);
+  }
+
   console.info(`%c[Mi Potrero Security] Entorno verificado: [${activeEnvName.toUpperCase()}] -> Proyecto: ${activeConfig.projectId}`, 'color:#10b981;font-weight:bold;');
 
 })(typeof window !== 'undefined' ? window : globalThis);

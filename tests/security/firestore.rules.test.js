@@ -59,9 +59,31 @@ async function main() {
         posicion: 'Arquero',
         descripcion: 'Nuevo perfil',
         edad: 19,
-        photoUrl: 'https://example.com/a.jpg',
+        age: 19,
       })
     );
+
+    // Edad: no cruza los 18 (alice es mayor) ni puede ser cualquier cosa.
+    await assertFails(aliceDb.collection('users').doc('alice').update({ edad: 15, age: 15 }));
+    await assertFails(aliceDb.collection('users').doc('alice').update({ edad: 200, age: 200 }));
+    await assertFails(aliceDb.collection('users').doc('alice').update({ edad: 25, age: 15 }));
+    // Foto: solo un archivo propio en Firebase Storage.
+    await assertFails(aliceDb.collection('users').doc('alice').update({ photoUrl: 'https://example.com/a.jpg' }));
+    await assertFails(aliceDb.collection('users').doc('alice').update({
+      photoUrl: 'https://firebasestorage.googleapis.com/v0/b/x.appspot.com/o/users%2Fbob%2FprofilePhotos%2Fa.jpg?alt=media',
+    }));
+    await assertSucceeds(aliceDb.collection('users').doc('alice').update({
+      photoUrl: 'https://firebasestorage.googleapis.com/v0/b/x.appspot.com/o/users%2Falice%2FprofilePhotos%2Fa.jpg?alt=media&token=t',
+    }));
+    await assertFails(aliceDb.collection('users').doc('alice').update({ posicion: 'x'.repeat(41) }));
+
+    // Un menor (registrado con permiso del adulto) no puede pasar a mayor.
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().collection('users').doc('carla').set({ nombre: 'Carla', edad: 15, age: 15, guardianConsent: true });
+    });
+    const carlaDb = testEnv.authenticatedContext('carla').firestore();
+    await assertSucceeds(carlaDb.collection('users').doc('carla').update({ edad: 16, age: 16 }));
+    await assertFails(carlaDb.collection('users').doc('carla').update({ edad: 18, age: 18 }));
 
     // Campos nuevos del perfil: valores permitidos si, inventados no.
     await assertSucceeds(
