@@ -32,7 +32,26 @@ service cloud.firestore {
         && (!('nivel' in d) || d.nivel == null || d.nivel in ['Tranqui', 'Intermedio', 'Competitivo'])
         && (!('zona' in d) || d.zona == null || d.zona in ['Capital', 'Godoy Cruz', 'Guaymallén', 'Las Heras', 'Luján de Cuyo', 'Maipú', 'Lavalle', 'San Martín', 'Rivadavia', 'Junín', 'Santa Rosa', 'La Paz', 'Tunuyán', 'Tupungato', 'San Carlos', 'San Rafael', 'General Alvear', 'Malargüe'])
         && (!('avatar' in d) || d.avatar == null || d.avatar in ['foca', 'tortuga', 'mujer', 'mujer2', 'hombre', 'hombre2', 'leon', 'tigre', 'zorro', 'lobo', 'aguila', 'oso', 'panda', 'toro', 'tiburon', 'pulpo', 'pelota', 'guante'])
-        && (!('descripcion' in d) || d.descripcion == null || (d.descripcion is string && d.descripcion.size() <= 240));
+        && (!('descripcion' in d) || d.descripcion == null || (d.descripcion is string && d.descripcion.size() <= 240))
+        && (d.get('posicion', null) == resource.data.get('posicion', null) || d.posicion == null || (d.posicion is string && d.posicion.size() <= 40))
+        && validProfileAge(d)
+        && validProfilePhoto(d);
+    }
+
+    // La edad no puede cruzar los 18: el menor se registró con permiso del adulto responsable.
+    function validProfileAge(d) {
+      let unchanged = d.get('edad', null) == resource.data.get('edad', null)
+        && d.get('age', null) == resource.data.get('age', null);
+      let minor = resource.data.get('guardianConsent', null) == true;
+      return unchanged || (d.edad is int && d.edad >= 10 && d.edad <= 90 && d.age == d.edad
+        && (d.edad < 18) == minor);
+    }
+
+    // Foto: solo un archivo propio de Firebase Storage (lo que sube la app), o ninguna.
+    function validProfilePhoto(d) {
+      return d.get('photoUrl', null) == resource.data.get('photoUrl', null) || d.photoUrl == null || d.photoUrl == ''
+        || (d.photoUrl is string && d.photoUrl.size() <= 600
+          && d.photoUrl.matches('https://firebasestorage[.]googleapis[.]com/v0/b/[a-z0-9.-]+/o/users%2F' + request.auth.uid + '%2F[^/]*'));
     }
 
     function authEmail() {

@@ -64,6 +64,7 @@ const corsOptions = {
 };
 
 const app = express();
+app.disable('x-powered-by');
 // Detras del proxy de Google: req.ip es la IP real del cliente (para el limitador).
 app.set('trust proxy', true);
 

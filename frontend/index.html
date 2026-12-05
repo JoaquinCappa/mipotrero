@@ -5,7 +5,41 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#1b4a35">
-  <title>Mi Potrero</title>
+  <title>Mi Potrero · Partidos de fútbol en Mendoza: sumate o armá el tuyo</title>
+  <meta name="description" content="Encontrá partidos de fútbol en Mendoza que buscan jugadores, armá tu equipo, reservá en canchas aliadas y pagá online con Mercado Pago. Gratis para jugadores.">
+  <link rel="canonical" href="https://www.mipotrero.com.ar/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Mi Potrero">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:url" content="https://www.mipotrero.com.ar/">
+  <meta property="og:title" content="Mi Potrero · Partidos de fútbol en Mendoza">
+  <meta property="og:description" content="¿Te falta uno? ¿Querés jugar? Sumate a partidos cerca tuyo o armá el tuyo en 2 minutos.">
+  <meta property="og:image" content="https://www.mipotrero.com.ar/icons/app-icon-512.png">
+  <meta name="twitter:card" content="summary">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://www.mipotrero.com.ar/#org",
+        "name": "Mi Potrero",
+        "url": "https://www.mipotrero.com.ar/",
+        "logo": "https://www.mipotrero.com.ar/icons/app-icon-512.png",
+        "areaServed": "Mendoza, Argentina",
+        "sameAs": ["https://www.instagram.com/mipotrero.oficial"]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://www.mipotrero.com.ar/#web",
+        "name": "Mi Potrero",
+        "url": "https://www.mipotrero.com.ar/",
+        "inLanguage": "es-AR",
+        "publisher": { "@id": "https://www.mipotrero.com.ar/#org" }
+      }
+    ]
+  }
+  </script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-icon-32.png" sizes="32x32" type="image/png">
   <link rel="icon" href="./icons/app-icon-16.png" sizes="16x16" type="image/png">
@@ -1164,15 +1198,6 @@
     </div>
   </div>
   <script type="module" src="./app.js"></script>
-  <script>
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        const swUrl = `./service-worker.js?v=${Date.now()}`;
-        navigator.serviceWorker.register(swUrl, { updateViaCache: "none" }).catch((err) => {
-          console.warn("No se pudo registrar el service worker:", err);
-        });
-      });
-    }
-  </script>
+  <script src="./sw-register.js"></script>
 </body>
 </html>

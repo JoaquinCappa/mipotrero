@@ -1,10 +1,11 @@
-const CACHE_VERSION = "2026-11-30-02";
+const CACHE_VERSION = "2026-12-05-01";
 const CACHE_NAME = `mi-potrero-static-${CACHE_VERSION}`;
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./app.js",
+  "./sw-register.js",
   "./manifest.webmanifest",
   "./icons/app-icon-16.png",
   "./icons/app-icon-32.png",
