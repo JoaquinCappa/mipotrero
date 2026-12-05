@@ -25,6 +25,9 @@ const sendError = (res, error, fallback) => {
 const mpToken = () => (process.env.MP_ACCESS_TOKEN || '').trim();
 const mpBase = () => process.env.MP_API_BASE || 'https://api.mercadopago.com';
 const paymentsEnabled = () => Boolean(mpToken());
+// Interruptor del panel de turnos: pausa los pagos nuevos. Devoluciones y avisos de MP siguen andando.
+const switchRef = () => db.collection('config').doc('pagos');
+const checkoutOpen = async () => paymentsEnabled() && (await switchRef().get()).data()?.apagado !== true;
 
 const mpFetch = async (path, options = {}) => {
   const res = await fetch(`${mpBase()}${path}`, {
@@ -52,11 +55,12 @@ const isParticipant = (match, uid) => (
 const getStatus = async (req, res) => {
   try {
     if (!paymentsEnabled()) return res.status(200).json({ activo: false, pagos: {} });
+    const activo = await checkoutOpen();
     const ids = String(req.query?.matchIds || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 30);
     const docs = await Promise.all(ids.map((id) => db.collection('payments').doc(paymentId(id, req.user.uid)).get()));
     const pagos = {};
     docs.forEach((d, i) => { if (d.exists) pagos[ids[i]] = d.data().status; });
-    return res.status(200).json({ activo: true, pagos });
+    return res.status(200).json({ activo, pagos });
   } catch (error) {
     return sendError(res, error, 'No se pudo consultar el estado del pago.');
   }
@@ -85,6 +89,7 @@ const createCheckout = async (req, res) => {
   if (!matchId) return res.status(400).json({ mensaje: 'matchId es requerido.' });
   try {
     if (!paymentsEnabled()) throw new HttpError(503, 'El pago online todavía no está activado.');
+    if (!(await checkoutOpen())) throw new HttpError(503, 'El pago online está pausado por ahora. Arreglá el pago con el organizador.');
     const matchSnap = await db.collection('matches').doc(matchId).get();
     if (!matchSnap.exists) throw new HttpError(404, 'Partido no encontrado.');
     const match = matchSnap.data();
@@ -311,7 +316,7 @@ const adminSummary = async (req, res) => {
       total += Number(p.paidAmount || p.amount) || 0;
     });
     const devuelto = refundedSnap.docs.reduce((s, d) => s + (Number(d.data().paidAmount || d.data().amount) || 0), 0);
-    return res.status(200).json({ activo: paymentsEnabled(), total, canchas: Object.values(porCancha), devuelto, devolucionesPendientes, arrepentimientos });
+    return res.status(200).json({ activo: paymentsEnabled(), cobrando: await checkoutOpen(), total, canchas: Object.values(porCancha), devuelto, devolucionesPendientes, arrepentimientos });
   } catch (error) {
     return sendError(res, error, 'No se pudieron cargar los pagos.');
   }
@@ -342,7 +347,20 @@ const settlePitch = async (req, res) => {
   }
 };
 
+// POST /pagos/admin/interruptor { cobrando: true|false }  (Mi Potrero): prende o apaga el pago online
+const setPaymentsSwitch = async (req, res) => {
+  try {
+    if (!isAdmin(req.user)) throw new HttpError(403, 'Solo el equipo de Mi Potrero prende o apaga los pagos.');
+    if (typeof req.body?.cobrando !== 'boolean') throw new HttpError(400, 'Falta indicar si se cobra o no.');
+    await switchRef().set({ apagado: !req.body.cobrando, updatedAt: FieldValue.serverTimestamp(), updatedBy: req.user.uid }, { merge: true });
+    return res.status(200).json({ cobrando: req.body.cobrando, mensaje: req.body.cobrando ? 'Pago online prendido.' : 'Pago online apagado. Los jugadores ya no ven el botón de pagar.' });
+  } catch (error) {
+    return sendError(res, error, 'No se pudo cambiar el pago online.');
+  }
+};
+
 module.exports = {
+  setPaymentsSwitch,
   getStatus, createCheckout, handleWebhook, adminSummary, settlePitch, paymentsEnabled, requestWithdrawal, resolveWithdrawal,
   refundMatchPayments, countApprovedPayments, canRefundOnLeave, REFUND_MIN_HOURS,
 };

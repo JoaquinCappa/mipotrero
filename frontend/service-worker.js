@@ -1,4 +1,4 @@
-const CACHE_VERSION = "2026-12-05-01";
+const CACHE_VERSION = "2026-12-05-02";
 const CACHE_NAME = `mi-potrero-static-${CACHE_VERSION}`;
 const ASSETS = [
   "./",

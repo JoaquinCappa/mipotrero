@@ -117,12 +117,16 @@ const loadPayments = async () => {
       return;
     }
     const money = (n) => `$${Number(n || 0).toLocaleString("es-AR")}`;
+    const toggle = `<div class="pay-switch"><p><strong>Pago online: ${p.cobrando ? "prendido" : "apagado"}</strong><br><span class="muted">${p.cobrando
+      ? "Los jugadores ven el botón para pagar con Mercado Pago."
+      : "Nadie puede pagar online. Los pagos ya hechos y las devoluciones siguen funcionando."}</span></p>
+      <button type="button" class="btn btn-small" id="btn-pay-switch">${p.cobrando ? "Apagar pagos" : "Prender pagos"}</button></div>`;
     const owed = p.canchas.reduce((s, c) => s + c.aPagar, 0);
     const rows = p.canchas.length ? p.canchas.map((c) => `
         <li><span><strong>${esc(c.cancha)}</strong><br><span class="muted">${esc(c.pagos)} pago(s) · cobrado ${esc(money(c.cobrado))} · a pagar ${esc(money(c.aPagar))}</span></span>
         ${c.aPagar > 0 && c.pitchId ? `<button type="button" class="btn btn-small btn-settle" data-pitch="${esc(c.pitchId)}" data-name="${esc(c.cancha)}" data-amount="${esc(c.aPagar)}">Marcar pagado</button>` : '<span class="muted">al día</span>'}</li>`).join("")
       : '<li class="muted">Todavía no hay pagos.</li>';
-    box.innerHTML = `<div class="tiles"><div class="tile"><strong>${esc(money(p.total))}</strong><span>cobrado en total</span></div>
+    box.innerHTML = `${toggle}<div class="tiles"><div class="tile"><strong>${esc(money(p.total))}</strong><span>cobrado en total</span></div>
       <div class="tile"><strong>${esc(money(owed))}</strong><span>falta pagar a las canchas</span></div>
       <div class="tile"><strong>${esc(money(p.devuelto))}</strong><span>devuelto a jugadores</span></div></div>
       <ul class="bars">${rows}</ul>
@@ -131,6 +135,17 @@ const loadPayments = async () => {
       ${(p.arrepentimientos || []).length ? `<p style="margin-top:0.75rem"><strong>Pedidos de arrepentimiento</strong> (respondé por mail y devolvé desde Mercado Pago):</p>
       <ul class="bars">${p.arrepentimientos.map((a) => `<li><span><strong>${esc(a.codigo)}</strong> · ${esc(a.nombre)} · <a href="mailto:${esc(a.email)}">${esc(a.email)}</a><br><span class="muted">${esc(a.fechaPago || "sin fecha")} · ${esc(a.detalle || "sin detalle")}</span></span>
         <button type="button" class="btn btn-small btn-withdrawal" data-code="${esc(a.codigo)}">Marcar resuelto</button></li>`).join("")}</ul>` : ""}`;
+    $("btn-pay-switch").addEventListener("click", async (event) => {
+      if (p.cobrando && !window.confirm("¿Apagar el pago online? Los jugadores dejan de ver el botón de pagar hasta que lo prendas de nuevo.")) return;
+      event.target.disabled = true;
+      try {
+        show((await api("/pagos/admin/interruptor", { method: "POST", body: { cobrando: !p.cobrando } })).mensaje);
+        await loadPayments();
+      } catch (error) {
+        show(error.message, "error");
+        event.target.disabled = false;
+      }
+    });
     box.querySelectorAll(".btn-withdrawal").forEach((b) => b.addEventListener("click", async () => {
       b.disabled = true;
       try {
